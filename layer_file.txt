@@ -1,0 +1,23 @@
+number_soil_layers 5
+number of points in y-direction 3
+number of points in x-direction 21 (slices)
+
+begin soil_1
+x	y	z
+-------------------
+0.0 	-66.0 	0.0
+0.0 	0.0	0.0
+0.0 	66.0 	0.0
+10.0 	-66.0 	0.0
+etc....
+end soil_1
+
+begin soil_2
+x	y	z
+------------------
+.
+.
+.
+end_soil_2
+
+....

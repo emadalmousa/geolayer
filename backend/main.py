@@ -33,7 +33,12 @@ _layer_data: dict = {}
 @app.on_event("startup")
 async def startup():
     global _layer_data
-    _layer_data = lese_daten(DATA_FILE)
+    try:
+        _layer_data = lese_daten(DATA_FILE)
+    except Exception as e:
+        import logging
+        logging.error(f"Fehler beim Laden der Schichtdaten: {e}")
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -117,6 +122,10 @@ def messpunkte(
     z_min: Optional[float] = Query(None),
     z_max: Optional[float] = Query(None),
 ):
+    # Validate grenze parameter
+    if grenze and grenze not in BOUNDARIES:
+        raise HTTPException(status_code=422, detail=f"Unbekannte Grenze: {grenze}")
+
     # Collect all points
     all_points = []
     grenzen_to_use = [grenze] if grenze else BOUNDARIES
