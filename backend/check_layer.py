@@ -1,18 +1,35 @@
 import os
 import math
+import bisect
+from dataclasses import dataclass
 
 _DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "layer boundaries.txt")
 
-GRENZEN = ["TOP", "F", "AC2", "AS1", "AS2", "DC"]
 
-X_VALS = [i * 10.0 for i in range(21)]
-Y_VALS = [-66.0, 0.0, 66.0]
+@dataclass
+class GridConfig:
+    """Enthält alle aus der Datei erkannten Gitter- und Schichtinformationen."""
+    grenzen: list[str]                              # nach Durchschnitts-z sortiert (höchster = TOP)
+    schicht_grenzen: dict[str, tuple[str, str]]     # {schicht: (oben_grenze, unten_grenze)}
+    x_vals: list[float]                             # sortierte unique x-Koordinaten
+    y_vals: list[float]                             # sortierte unique y-Koordinaten
+    x_min: float
+    x_max: float
+    y_min: float
+    y_max: float
+    z_min: float
+    z_max: float
+
 
 _layer_data = None
+_grid_config: "GridConfig | None" = None
 
 
 def lese_daten(filepath):
-    data = {g: {} for g in GRENZEN}
+    """Liest Schichtdaten aus der Textdatei und erkennt Gitter und Grenzen automatisch."""
+    raw_points: dict[str, dict[tuple[float, float], float]] = {}
+    all_z: list[float] = []
+
     with open(filepath, "r") as f:
         for line in f:
             line = line.strip()
@@ -28,12 +45,47 @@ def lese_daten(filepath):
                 layer = parts[5]
             except (ValueError, IndexError):
                 continue
-            if layer in data:
-                data[layer][(x, y)] = z_abs
-    return data
+            raw_points.setdefault(layer, {})[(x, y)] = z_abs
+            all_z.append(z_abs)
+
+    # x_vals und y_vals aus allen Datenpunkten ableiten
+    all_coords: set[tuple[float, float]] = set()
+    for pts in raw_points.values():
+        all_coords.update(pts.keys())
+    x_vals = sorted({xy[0] for xy in all_coords})
+    y_vals = sorted({xy[1] for xy in all_coords})
+
+    # Grenzen nach mittlerem z-Wert sortieren (höchster z = TOP)
+    def mean_z(layer_name: str) -> float:
+        pts = raw_points[layer_name]
+        return sum(pts.values()) / len(pts) if pts else 0.0
+
+    grenzen = sorted(raw_points.keys(), key=mean_z, reverse=True)
+
+    # Schicht-Grenzen-Paare aus consecutive Grenzen ableiten
+    schicht_grenzen: dict[str, tuple[str, str]] = {}
+    for k in range(len(grenzen) - 1):
+        oben  = grenzen[k]
+        unten = grenzen[k + 1]
+        schicht_grenzen[unten] = (oben, unten)
+
+    config = GridConfig(
+        grenzen=grenzen,
+        schicht_grenzen=schicht_grenzen,
+        x_vals=x_vals,
+        y_vals=y_vals,
+        x_min=x_vals[0] if x_vals else 0.0,
+        x_max=x_vals[-1] if x_vals else 0.0,
+        y_min=y_vals[0] if y_vals else 0.0,
+        y_max=y_vals[-1] if y_vals else 0.0,
+        z_min=min(all_z) if all_z else 0.0,
+        z_max=max(all_z) if all_z else 0.0,
+    )
+    return raw_points, config
 
 
 def exportiere_sortiert(data, ausgabe_ordner):
+    """Schreibt die Schichtdaten sortiert als separate Textdateien in den Ausgabeordner."""
     os.makedirs(ausgabe_ordner, exist_ok=True)
     for grenze, punkte in data.items():
         pfad = os.path.join(ausgabe_ordner, f"schicht_{grenze}.txt")
@@ -42,10 +94,11 @@ def exportiere_sortiert(data, ausgabe_ordner):
                 f.write(f"{x}  {y}  {punkte[(x, y)]}\n")
 
 
-def validiere_daten(data):
+def validiere_daten(data, config):
+    """Prüft ob alle Grenzen vorhanden sind und die z-Werte die korrekte Reihenfolge einhalten."""
     ok = True
 
-    for g in GRENZEN:
+    for g in config.grenzen:
         if g not in data:
             print(f"FEHLER: Grenze '{g}' fehlt.")
             ok = False
@@ -53,23 +106,23 @@ def validiere_daten(data):
     if not ok:
         return False
 
-    for g in GRENZEN:
+    expected_count = len(config.x_vals) * len(config.y_vals)
+    for g in config.grenzen:
         n = len(data[g])
-        if n != 63:
-            print(f"FEHLER: Grenze '{g}' hat {n} Punkte (erwartet 63).")
+        if n != expected_count:
+            print(f"FEHLER: Grenze '{g}' hat {n} Punkte (erwartet {expected_count}).")
             ok = False
 
-    punkte = set(data[GRENZEN[0]].keys())
-    reihenfolge = ["TOP", "F", "AC2", "AS1", "AS2", "DC"]
+    punkte = set(data[config.grenzen[0]].keys())
     for pt in punkte:
-        werte = [data[g].get(pt) for g in reihenfolge]
+        werte = [data[g].get(pt) for g in config.grenzen]
         if None in werte:
             continue
         for k in range(len(werte) - 1):
             if werte[k] <= werte[k + 1]:
                 print(
                     f"FEHLER: Reihenfolge verletzt bei {pt}: "
-                    f"{reihenfolge[k]}={werte[k]:.3f} <= {reihenfolge[k+1]}={werte[k+1]:.3f}"
+                    f"{config.grenzen[k]}={werte[k]:.3f} <= {config.grenzen[k+1]}={werte[k+1]:.3f}"
                 )
                 ok = False
 
@@ -78,25 +131,23 @@ def validiere_daten(data):
     return ok
 
 
-def finde_interval(x, y):
-    i = int(x / 10.0)
-    if i > 19:
-        i = 19
-    if i < 0:
-        i = 0
-    j = 0 if y < 0.0 else 1
-    x_i  = float(i * 10)
-    x_i1 = float((i + 1) * 10)
-    y_j  = -66.0 if j == 0 else 0.0
-    y_j1 =   0.0 if j == 0 else 66.0
-    return (i, j, x_i, x_i1, y_j, y_j1)
+def finde_interval(x, y, config):
+    """Bestimmt den Gitterzellenindex und die Koordinatengrenzen für eine Position (x, y)."""
+    x = max(config.x_min, min(config.x_max, x))
+    y = max(config.y_min, min(config.y_max, y))
+    i = bisect.bisect_right(config.x_vals, x) - 1
+    i = max(0, min(i, len(config.x_vals) - 2))
+    j = bisect.bisect_right(config.y_vals, y) - 1
+    j = max(0, min(j, len(config.y_vals) - 2))
+    return (i, j, config.x_vals[i], config.x_vals[i + 1], config.y_vals[j], config.y_vals[j + 1])
 
 
-def zellen_koeffizienten(data, grenze, i, j):
-    x_i  = float(i * 10)
-    x_i1 = float((i + 1) * 10)
-    y_j  = -66.0 if j == 0 else 0.0
-    y_j1 =   0.0 if j == 0 else 66.0
+def zellen_koeffizienten(data, grenze, i, j, config):
+    """Berechnet die vier bilinearen Interpolationskoeffizienten (a, b, c, d) für eine Gitterzelle."""
+    x_i  = config.x_vals[i]
+    x_i1 = config.x_vals[i + 1]
+    y_j  = config.y_vals[j]
+    y_j1 = config.y_vals[j + 1]
     z00 = data[grenze][(x_i,  y_j )]
     z10 = data[grenze][(x_i1, y_j )]
     z01 = data[grenze][(x_i,  y_j1)]
@@ -108,31 +159,53 @@ def zellen_koeffizienten(data, grenze, i, j):
     return (a, b, c, d)
 
 
-def hoehe(data, grenze, x, y):
-    x = max(0.0, min(200.0, x))
-    y = max(-66.0, min(66.0, y))
-    i, j, x_i, x_i1, y_j, y_j1 = finde_interval(x, y)
-    a, b, c, d = zellen_koeffizienten(data, grenze, i, j)
+def hoehe(data, grenze, x, y, config):
+    """Berechnet die interpolierte Höhe einer Schichtgrenze an der Position (x, y)."""
+    x = max(config.x_min, min(config.x_max, x))
+    y = max(config.y_min, min(config.y_max, y))
+    i, j, x_i, x_i1, y_j, y_j1 = finde_interval(x, y, config)
+    a, b, c, d = zellen_koeffizienten(data, grenze, i, j, config)
     t = (x - x_i)  / (x_i1 - x_i)
     u = (y - y_j)  / (y_j1 - y_j)
     return a + b * t + c * u + d * t * u
 
 
-def liste_schichten():
+_KNOWN_COLORS = {
+    "TOP": "#4682B4",
+    "F":   "#8B4513",
+    "AC2": "#D2691E",
+    "AS1": "#DAA520",
+    "AS2": "#6B8E23",
+    "DC":  "#708090",
+}
+
+
+def _berechne_farben(grenzen):
+    """Gibt Farben für Grenzen zurück: bekannte Grenzen aus Palette, unbekannte per HSL-Farbkreis."""
+    n = len(grenzen)
+    result = {}
+    for idx, g in enumerate(grenzen):
+        if g in _KNOWN_COLORS:
+            result[g] = _KNOWN_COLORS[g]
+        else:
+            hue = int(360 * idx / n)
+            result[g] = f"hsl({hue},60%,45%)"
+    return result
+
+
+def liste_schichten(config):
+    """Gibt die Liste aller Schichten mit ihren Namen und Farbcodes zurück."""
+    schichten = config.grenzen[1:]
+    farben = _berechne_farben(config.grenzen)
     return {
-        "grenzen": GRENZEN,
-        "schichten": ["F", "AC2", "AS1", "AS2", "DC"],
-        "farben": {
-            "F":   "#8B4513",
-            "AC2": "#D2691E",
-            "AS1": "#DAA520",
-            "AS2": "#6B8E23",
-            "DC":  "#708090",
-        },
+        "grenzen": config.grenzen,
+        "schichten": schichten,
+        "farben": farben,
     }
 
 
 def liste_punkte(data, grenze):
+    """Gibt alle Messpunkte einer Grenze als sortierte Liste mit x, y, z zurück."""
     punkte = data[grenze]
     return [
         {"x": x, "y": y, "z": punkte[(x, y)]}
@@ -140,40 +213,35 @@ def liste_punkte(data, grenze):
     ]
 
 
-def filter_querschnitt(data, x_wert):
+def filter_querschnitt(data, x_wert, config):
+    """Berechnet die Schichthöhen aller Grenzen für einen vertikalen Querschnitt bei einem x-Wert."""
     ergebnis = []
-    for y in Y_VALS:
+    for y in config.y_vals:
         eintrag = {"y": y}
-        for g in GRENZEN:
-            eintrag[g] = hoehe(data, g, x_wert, y)
+        for g in config.grenzen:
+            eintrag[g] = hoehe(data, g, x_wert, y, config)
         ergebnis.append(eintrag)
     return ergebnis
 
 
-def filter_tiefe(data, z_min, z_max):
+def filter_tiefe(data, z_min, z_max, config):
+    """Filtert alle Messpunkte aller Grenzen nach einem angegebenen Tiefenbereich."""
     ergebnis = []
-    for g in GRENZEN:
+    for g in config.grenzen:
         for (x, y), z in data[g].items():
             if z_min <= z <= z_max:
                 ergebnis.append({"grenze": g, "x": x, "y": y, "z": z})
     return ergebnis
 
 
-_SCHICHT_GRENZEN = {
-    "F":   ("TOP", "F"),
-    "AC2": ("F",   "AC2"),
-    "AS1": ("AC2", "AS1"),
-    "AS2": ("AS1", "AS2"),
-    "DC":  ("AS2", "DC"),
-}
-
-
-def schichtdicke(data, schicht, x, y):
-    oben_name, unten_name = _SCHICHT_GRENZEN[schicht]
-    return hoehe(data, oben_name, x, y) - hoehe(data, unten_name, x, y)
+def schichtdicke(data, schicht, x, y, config):
+    """Berechnet die Dicke einer Schicht als Differenz der oberen und unteren Grenze an Position (x, y)."""
+    oben_name, unten_name = config.schicht_grenzen[schicht]
+    return hoehe(data, oben_name, x, y, config) - hoehe(data, unten_name, x, y, config)
 
 
 def tiefenbereich(data, grenze):
+    """Findet den minimalen und maximalen z-Wert einer Schichtgrenze mit den zugehörigen Positionen."""
     punkte = data[grenze]
     min_z = None
     max_z = None
@@ -190,6 +258,7 @@ def tiefenbereich(data, grenze):
 
 
 def naechster_messpunkt(data, grenze, x, y):
+    """Findet den räumlich nächstgelegenen Messpunkt einer Grenze zur angegebenen Position."""
     punkte = data[grenze]
     naechster = None
     min_abstand = None
@@ -201,19 +270,17 @@ def naechster_messpunkt(data, grenze, x, y):
     return naechster
 
 
-def zeige_profil(data, x, y):
-    schichten_liste = liste_schichten()["schichten"]
+def zeige_profil(data, x, y, config):
+    """Erstellt das vollständige Bodenprofil mit allen Grenzen, Schichten und Dicken an Position (x, y)."""
     profil = []
-    for g in GRENZEN:
-        z = hoehe(data, g, x, y)
-        # Schicht darunter ist das Layer zwischen dieser Grenze und der nächsten
-        # TOP hat darunter F, F hat darunter AC2, ..., DC hat keine Schicht mehr
+    for g in config.grenzen:
+        z = hoehe(data, g, x, y, config)
         schicht_darunter = None
         dicke = None
-        for s, (oben, unten) in _SCHICHT_GRENZEN.items():
+        for s, (oben, unten) in config.schicht_grenzen.items():
             if oben == g:
                 schicht_darunter = s
-                dicke = schichtdicke(data, s, x, y)
+                dicke = schichtdicke(data, s, x, y, config)
                 break
         profil.append({
             "grenze": g,
@@ -224,20 +291,24 @@ def zeige_profil(data, x, y):
     return profil
 
 
-def CheckLayer(x_GP, y_GP, z_GP):
-    global _layer_data
-    if _layer_data is None:
-        _layer_data = lese_daten(_DATA_FILE)
+def CheckLayer(x_GP, y_GP, z_GP, data=None, config=None):
+    """Bestimmt die Bodenschicht eines Gauß-Punktes und gibt den Schichtnamen zurück."""
+    global _layer_data, _grid_config
+    if data is None or config is None:
+        if _layer_data is None:
+            _layer_data, _grid_config = lese_daten(_DATA_FILE)
+        data = _layer_data
+        config = _grid_config
 
-    for i, grenze in enumerate(GRENZEN):
-        z_grenze = hoehe(_layer_data, grenze, x_GP, y_GP)
+    for i, grenze in enumerate(config.grenzen):
+        z_grenze = hoehe(data, grenze, x_GP, y_GP, config)
         if z_GP > z_grenze:
             if i == 0:
                 raise ValueError(
                     f"Gauss point ({x_GP}, {y_GP}, {z_GP:.3f}) liegt ueber dem Modell "
                     f"(TOP z = {z_grenze:.3f} m)"
                 )
-            return GRENZEN[i]
+            return config.grenzen[i]
 
     raise ValueError(
         f"Gauss point ({x_GP}, {y_GP}, {z_GP:.3f}) liegt unter dem Modell "
@@ -246,6 +317,7 @@ def CheckLayer(x_GP, y_GP, z_GP):
 
 
 def test_check_layer():
+    """Führt vordefinierte Testfälle für CheckLayer aus und gibt das Ergebnis aus."""
     tests = [
         (  0.0,   0.0,   1.00, "F",   "zwischen TOP und F bei (0,0)"),
         (  0.0,   0.0,  -1.50, "AC2", "zwischen F und AC2 bei (0,0)"),
@@ -277,10 +349,10 @@ def test_check_layer():
 
 
 if __name__ == "__main__":
-    data = lese_daten(_DATA_FILE)
+    data, config = lese_daten(_DATA_FILE)
 
     print("=== Datenvalidierung ===")
-    validiere_daten(data)
+    validiere_daten(data, config)
     print()
 
     print("=== Tests ===")
@@ -288,7 +360,7 @@ if __name__ == "__main__":
     print()
 
     print("=== Beispielprofil bei (100, 0) ===")
-    profil = zeige_profil(data, 100.0, 0.0)
+    profil = zeige_profil(data, 100.0, 0.0, config)
     print(f"{'Grenze':<8} {'z [m]':>10}  {'Schicht darunter':<18} {'Dicke [m]':>10}")
     print("-" * 52)
     for eintrag in profil:
