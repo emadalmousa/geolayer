@@ -8,10 +8,8 @@ from typing import Optional
 from check_layer import (
     lese_daten, hoehe, CheckLayer,
     liste_schichten, filter_querschnitt, zeige_profil,
-    GRENZEN,
+    GridConfig,
 )
-
-BOUNDARIES = GRENZEN
 
 # ---------------------------------------------------------------------------
 # App setup
@@ -26,15 +24,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "layer boundaries.txt")
+_DEFAULT_DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "layer boundaries.txt")
+DATA_FILE = os.environ.get("LAYER_DATA_FILE", _DEFAULT_DATA_FILE)
 _layer_data: dict = {}
+_grid_config: GridConfig | None = None
 
 
 @app.on_event("startup")
 async def startup():
-    global _layer_data
+    """Lädt die Schichtdaten beim Serverstart aus der Datei in den Arbeitsspeicher."""
+    global _layer_data, _grid_config
     try:
-        _layer_data = lese_daten(DATA_FILE)
+        _layer_data, _grid_config = lese_daten(DATA_FILE)
     except Exception as e:
         import logging
         logging.error(f"Fehler beim Laden der Schichtdaten: {e}")
@@ -78,23 +79,50 @@ class OberflaeceResponse(BaseModel):
     z_grid: list[list[float]]
 
 
+class ModelBoundsResponse(BaseModel):
+    x_min: float
+    x_max: float
+    y_min: float
+    y_max: float
+    z_min: float
+    z_max: float
+    x_vals: list[float]
+    y_vals: list[float]
+    grenzen: list[str]
+    schichten: list[str]
+    farben: dict[str, str]
+
+
+# ---------------------------------------------------------------------------
+# Helper functions
+# ---------------------------------------------------------------------------
+
+def _check_ready():
+    """Wirft HTTP 503 wenn die Schichtdaten noch nicht geladen wurden."""
+    if _grid_config is None:
+        raise HTTPException(status_code=503, detail="Schichtdaten noch nicht geladen")
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
 
 @app.get("/")
 def root():
+    """Gibt den Betriebsstatus der API zurück."""
     return {"status": "ok", "message": "CheckLayer API läuft"}
 
 
 @app.post("/check-layer", response_model=LayerResponse)
 def check_layer(req: GausspunktRequest):
+    """Bestimmt die Bodenschicht eines Gauß-Punktes und gibt alle Grenzwerte zurück."""
+    _check_ready()
     try:
-        layer = CheckLayer(req.x, req.y, req.z)
+        layer = CheckLayer(req.x, req.y, req.z, _layer_data, _grid_config)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e))
 
-    z_boundaries = {g: hoehe(_layer_data, g, req.x, req.y) for g in BOUNDARIES}
+    z_boundaries = {g: hoehe(_layer_data, g, req.x, req.y, _grid_config) for g in _grid_config.grenzen}
     return LayerResponse(
         layer=layer,
         z_boundaries=z_boundaries,
@@ -104,38 +132,41 @@ def check_layer(req: GausspunktRequest):
 
 @app.get("/profil")
 def profil(x: float = Query(...), y: float = Query(...)):
-    grenzen = zeige_profil(_layer_data, x, y)
+    """Gibt das vollständige Bodenprofil mit allen Grenzen und Schichtdicken an Position (x, y) zurück."""
+    _check_ready()
+    grenzen = zeige_profil(_layer_data, x, y, _grid_config)
     return {"x": x, "y": y, "grenzen": grenzen}
 
 
 @app.get("/querschnitt")
 def querschnitt(x: float = Query(...)):
-    punkte = filter_querschnitt(_layer_data, x)
+    """Gibt die Schichthöhen aller Grenzen für einen Querschnitt bei einem gegebenen x-Wert zurück."""
+    _check_ready()
+    punkte = filter_querschnitt(_layer_data, x, _grid_config)
     return {"x": x, "punkte": punkte}
 
 
 @app.get("/messpunkte")
 def messpunkte(
+    # Gibt gefilterte Messpunkte aus allen oder einer bestimmten Grenze zurück.
     grenze: Optional[str] = Query(None),
     x_min: Optional[float] = Query(None),
     x_max: Optional[float] = Query(None),
     z_min: Optional[float] = Query(None),
     z_max: Optional[float] = Query(None),
 ):
-    # Validate grenze parameter
-    if grenze and grenze not in BOUNDARIES:
+    _check_ready()
+    if grenze and grenze not in _grid_config.grenzen:
         raise HTTPException(status_code=422, detail=f"Unbekannte Grenze: {grenze}")
 
-    # Collect all points
     all_points = []
-    grenzen_to_use = [grenze] if grenze else BOUNDARIES
+    grenzen_to_use = [grenze] if grenze else _grid_config.grenzen
     for g in grenzen_to_use:
         if g not in _layer_data:
             continue
         for (xi, yi), zi in _layer_data[g].items():
             all_points.append({"grenze": g, "x": xi, "y": yi, "z": zi})
 
-    # Apply filters
     if x_min is not None:
         all_points = [p for p in all_points if p["x"] >= x_min]
     if x_max is not None:
@@ -151,14 +182,16 @@ def messpunkte(
 
 @app.get("/oberflaeche", response_model=OberflaeceResponse)
 def oberflaeche(grenze: str = Query(...), aufloesung: int = Query(30)):
-    if grenze not in BOUNDARIES:
+    """Berechnet ein gleichmäßiges Höhenraster einer Schichtoberfläche für die 3D-Darstellung."""
+    _check_ready()
+    if grenze not in _grid_config.grenzen:
         raise HTTPException(status_code=422, detail=f"Unbekannte Grenze: {grenze}")
     aufloesung = max(5, min(50, aufloesung))
 
-    x_vals = list(np.linspace(0.0, 200.0, aufloesung))
-    y_vals = list(np.linspace(-66.0, 66.0, aufloesung))
+    x_vals = list(np.linspace(_grid_config.x_min, _grid_config.x_max, aufloesung))
+    y_vals = list(np.linspace(_grid_config.y_min, _grid_config.y_max, aufloesung))
     z_grid = [
-        [hoehe(_layer_data, grenze, x, y) for x in x_vals]
+        [hoehe(_layer_data, grenze, x, y, _grid_config) for x in x_vals]
         for y in y_vals
     ]
     return OberflaeceResponse(
@@ -171,4 +204,26 @@ def oberflaeche(grenze: str = Query(...), aufloesung: int = Query(30)):
 
 @app.get("/schichten")
 def schichten():
-    return liste_schichten()
+    """Gibt die Liste aller verfügbaren Schichten mit Namen und Farbcodes zurück."""
+    _check_ready()
+    return liste_schichten(_grid_config)
+
+
+@app.get("/meta", response_model=ModelBoundsResponse)
+def meta():
+    """Gibt die Modellgrenzen, Gitterdaten und Schichtkonfiguration zurück."""
+    _check_ready()
+    sl = liste_schichten(_grid_config)
+    return ModelBoundsResponse(
+        x_min=_grid_config.x_min,
+        x_max=_grid_config.x_max,
+        y_min=_grid_config.y_min,
+        y_max=_grid_config.y_max,
+        z_min=_grid_config.z_min,
+        z_max=_grid_config.z_max,
+        x_vals=_grid_config.x_vals,
+        y_vals=_grid_config.y_vals,
+        grenzen=sl["grenzen"],
+        schichten=sl["schichten"],
+        farben=sl["farben"],
+    )
