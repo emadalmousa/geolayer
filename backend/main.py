@@ -148,13 +148,13 @@ def querschnitt(x: float = Query(...)):
 
 @app.get("/messpunkte")
 def messpunkte(
-    # Gibt gefilterte Messpunkte aus allen oder einer bestimmten Grenze zurück.
     grenze: Optional[str] = Query(None),
     x_min: Optional[float] = Query(None),
     x_max: Optional[float] = Query(None),
     z_min: Optional[float] = Query(None),
     z_max: Optional[float] = Query(None),
 ):
+    """Gibt gefilterte Messpunkte aus allen oder einer bestimmten Grenze zurück."""
     _check_ready()
     if grenze and grenze not in _grid_config.grenzen:
         raise HTTPException(status_code=422, detail=f"Unbekannte Grenze: {grenze}")

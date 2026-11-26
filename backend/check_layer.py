@@ -294,25 +294,26 @@ def zeige_profil(data, x, y, config):
 def CheckLayer(x_GP, y_GP, z_GP, data=None, config=None):
     """Bestimmt die Bodenschicht eines Gauß-Punktes und gibt den Schichtnamen zurück."""
     global _layer_data, _grid_config
-    if data is None or config is None:
+    if data is None and config is None:
         if _layer_data is None:
             _layer_data, _grid_config = lese_daten(_DATA_FILE)
         data = _layer_data
         config = _grid_config
 
+    z_grenze = None
     for i, grenze in enumerate(config.grenzen):
         z_grenze = hoehe(data, grenze, x_GP, y_GP, config)
         if z_GP > z_grenze:
             if i == 0:
                 raise ValueError(
                     f"Gauss point ({x_GP}, {y_GP}, {z_GP:.3f}) liegt ueber dem Modell "
-                    f"(TOP z = {z_grenze:.3f} m)"
+                    f"({config.grenzen[0]} z = {z_grenze:.3f} m)"
                 )
             return config.grenzen[i]
 
     raise ValueError(
         f"Gauss point ({x_GP}, {y_GP}, {z_GP:.3f}) liegt unter dem Modell "
-        f"(DC z = {z_grenze:.3f} m)"
+        f"({config.grenzen[-1]} z = {z_grenze:.3f} m)"
     )
 
 
