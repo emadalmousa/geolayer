@@ -11,6 +11,9 @@ import { DatasetPicker } from "@/components/DatasetPicker";
 const navLinks = [
   { href: "/", label: "Startseite" },
   { href: "/check-layer", label: "CheckLayer" },
+  { href: "/explorer", label: "Explorer" },
+  { href: "/querschnitt", label: "Querschnitt" },
+  { href: "/visualisierung", label: "Visualisierung" },
 ];
 
 // Zeigt die Seitennavigation mit Links und einer Legende der Bodenschichtfarben an.
@@ -83,7 +86,7 @@ export default function Navigation() {
         </button>
         {pickerOpen && (
           <DatasetPicker
-            onLoaded={() => {
+            onLoaded={(_filename: string) => {
               refetch();
               setPickerOpen(false);
             }}

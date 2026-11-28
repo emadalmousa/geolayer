@@ -25,8 +25,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-_DEFAULT_DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "layer boundaries.txt")
-DATA_FILE = os.environ.get("LAYER_DATA_FILE", _DEFAULT_DATA_FILE)
+DATA_FILE = os.environ.get("LAYER_DATA_FILE")  # nur laden wenn explizit per Env gesetzt
 _layer_data: dict = {}
 _grid_config: GridConfig | None = None
 _loaded_filename: str | None = None
@@ -36,7 +35,7 @@ _loaded_filename: str | None = None
 async def startup():
     global _layer_data, _grid_config, _loaded_filename
     import logging
-    if os.path.exists(DATA_FILE):
+    if DATA_FILE and os.path.exists(DATA_FILE):
         try:
             _layer_data, _grid_config = lese_daten(DATA_FILE)
             _loaded_filename = os.path.basename(DATA_FILE)
@@ -44,7 +43,7 @@ async def startup():
             logging.error(f"Fehler beim Laden der Schichtdaten: {e}")
             raise
     else:
-        logging.warning(f"Default-Datei nicht gefunden: {DATA_FILE} — warte auf Upload.")
+        logging.info("Kein LAYER_DATA_FILE gesetzt — warte auf Upload über /upload.")
 
 
 # ---------------------------------------------------------------------------

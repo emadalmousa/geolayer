@@ -68,6 +68,26 @@ export default function ExplorerPage() {
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  // Reduce instead of Math.min(...rows) to avoid call-stack overflow on large datasets.
+  const zSpan = useMemo(() => {
+    if (rows.length === 0) return null;
+    return rows.reduce(
+      (acc, r) => ({ min: Math.min(acc.min, r.z), max: Math.max(acc.max, r.z) }),
+      { min: Infinity, max: -Infinity }
+    );
+  }, [rows]);
+
+  const visibleRows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (!term) return rows;
+    return rows.filter((r) =>
+      [r.grenze, String(r.x), String(r.y), String(r.z)].some((v) =>
+        v.toLowerCase().includes(term)
+      )
+    );
+  }, [rows, search]);
 
   async function load(filter: Filter) {
     setLoading(true);
@@ -99,6 +119,26 @@ export default function ExplorerPage() {
       <p className="text-gray-500 mb-6 text-sm">
         Alle Messpunkte der Schichtgrenzen — filtern, sortieren und exportieren.
       </p>
+
+      {zSpan && config && (
+        <div className="flex flex-wrap gap-6 px-5 py-3 bg-blue-50 border border-blue-100 rounded-lg mb-4 text-sm text-blue-800">
+          <span><strong>{rows.length}</strong> Messpunkte</span>
+          <span><strong>{config.schichten.length}</strong> Schichten</span>
+          <span>
+            z-Bereich: <strong>{zSpan.min.toFixed(1)}</strong> bis{" "}
+            <strong>{zSpan.max.toFixed(1)} m</strong>
+          </span>
+        </div>
+      )}
+
+      <input
+        type="search"
+        aria-label="Messpunkte durchsuchen"
+        placeholder="Suchen nach Schicht, x, y, z…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-blue-400"
+      />
 
       <form
         onSubmit={(e) => {
@@ -199,7 +239,7 @@ export default function ExplorerPage() {
         </div>
       )}
 
-      <DataTable rows={rows} grenzen={grenzen} />
+      <DataTable rows={visibleRows} grenzen={grenzen} farben={config?.farben} />
     </div>
   );
 }

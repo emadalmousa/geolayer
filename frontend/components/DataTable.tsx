@@ -26,7 +26,15 @@ function compare(a: Messpunkt, b: Messpunkt, key: SortKey, grenzen: string[]): n
 }
 
 // Zeigt die Messpunkte als sortierbare, paginierte Tabelle mit Farbmarkierung der Grenzen an.
-export default function DataTable({ rows, grenzen }: { rows: Messpunkt[]; grenzen: string[] }) {
+export default function DataTable({
+  rows,
+  grenzen,
+  farben,
+}: {
+  rows: Messpunkt[];
+  grenzen: string[];
+  farben?: Record<string, string>;
+}) {
   const [sortKey, setSortKey] = useState<SortKey>("grenze");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [page, setPage] = useState(1);
@@ -107,6 +115,7 @@ export default function DataTable({ rows, grenzen }: { rows: Messpunkt[]; grenze
             pageRows.map((p) => (
               <tr
                 key={`${p.grenze}-${p.x}-${p.y}`}
+                style={farben ? { borderLeft: `4px solid ${farben[p.grenze] ?? "#ccc"}` } : undefined}
                 className="border-b border-gray-100 last:border-0 even:bg-gray-50"
               >
                 <td className="px-4 py-2">

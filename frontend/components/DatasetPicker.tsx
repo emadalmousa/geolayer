@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { API_BASE } from "@/lib/api/index";
 
 interface DatasetPickerProps {
-  onLoaded: () => void;
+  onLoaded: (filename: string) => void;
 }
 
 export function DatasetPicker({ onLoaded }: DatasetPickerProps) {
@@ -29,7 +29,7 @@ export function DatasetPicker({ onLoaded }: DatasetPickerProps) {
         const err = await res.json().catch(() => ({ detail: res.statusText }));
         throw new Error((err as { detail?: string }).detail ?? "Upload fehlgeschlagen");
       }
-      onLoaded();
+      onLoaded(file.name);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Unbekannter Fehler");
     } finally {
