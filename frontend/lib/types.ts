@@ -26,22 +26,6 @@ export interface MesspunkteResponse {
   punkte: Messpunkt[];
 }
 
-export interface OberflaeceData {
-  grenze: string;
-  x_vals: number[];
-  y_vals: number[];
-  z_grid: number[][];
-}
-
-export interface QuerschnittPunkt {
-  y: number;
-  [key: string]: number;
-}
-
-export interface QuerschnittResponse {
-  x: number;
-  punkte: QuerschnittPunkt[];
-}
 
 export interface ProfilResponse {
   x: number;

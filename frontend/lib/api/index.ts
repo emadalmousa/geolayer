@@ -1,8 +1,6 @@
 import type {
   LayerResponse,
   MesspunkteResponse,
-  OberflaeceData,
-  QuerschnittResponse,
   ProfilResponse,
   SchichtenResponse,
   ModelBounds,
@@ -39,11 +37,6 @@ export async function getProfil(x: number, y: number): Promise<ProfilResponse> {
   return res.json();
 }
 
-export async function getQuerschnitt(x: number): Promise<QuerschnittResponse> {
-  const res = await fetch(`${API_BASE}/querschnitt?x=${x}`);
-  if (!res.ok) throw new Error("Fehler bei /querschnitt");
-  return res.json();
-}
 
 export interface FilterParams {
   grenze?: string;
@@ -67,16 +60,6 @@ export async function getMesspunkte(
   return res.json();
 }
 
-export async function getOberflaeche(
-  grenze: string,
-  aufloesung = 25
-): Promise<OberflaeceData> {
-  const res = await fetch(
-    `${API_BASE}/oberflaeche?grenze=${grenze}&aufloesung=${aufloesung}`
-  );
-  if (!res.ok) throw new Error(`Fehler bei /oberflaeche (${grenze})`);
-  return res.json();
-}
 
 export async function getSchichten(): Promise<SchichtenResponse> {
   const res = await fetch(`${API_BASE}/schichten`);

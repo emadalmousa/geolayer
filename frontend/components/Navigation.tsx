@@ -12,8 +12,6 @@ const navLinks = [
   { href: "/", label: "Startseite" },
   { href: "/explorer", label: "Messpunkte" },
   { href: "/check-layer", label: "CheckLayer" },
-  { href: "/querschnitt", label: "Querschnitt" },
-  { href: "/visualisierung", label: "Visualisierung" },
 ];
 
 // Zeigt die Seitennavigation mit Links und einer Legende der Bodenschichtfarben an.
