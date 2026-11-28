@@ -175,7 +175,48 @@ function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
   );
 }
 
+const FORMAT_EXAMPLE = `# Jede Zeile: [id] [x] [y] [z] [col] [schicht]
+# Leerzeilen und #-Kommentare werden ignoriert
+1  10.0  20.0  -5.30  0  F
+2  10.0  20.0  -8.10  0  AC2
+3  15.0  20.0  -5.10  0  F
+4  15.0  20.0  -7.95  0  AC2
+5  10.0  25.0  -5.45  0  F`;
+
 function ErrorContent({ error }: { error: UploadError }) {
+  if (error.kind === "parse") {
+    return (
+      <div role="alert" className="w-full flex flex-col items-center gap-4 text-center">
+        <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center text-4xl" aria-hidden="true">
+          ⚠️
+        </div>
+        <div>
+          <p className="text-lg font-bold text-amber-800 mb-1">Dateiinhalt nicht erkannt</p>
+          <p className="text-sm text-amber-700">
+            {error.detail
+              ? error.detail
+              : "Die Datei enthält keine lesbaren Schichtgrenzen-Daten"}
+          </p>
+        </div>
+        <div className="w-full text-left bg-white border border-amber-200 rounded-xl overflow-hidden">
+          <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 border-b border-amber-200">
+            <span className="text-xs font-semibold text-amber-700 uppercase tracking-wide">Erwartetes Format</span>
+            <span className="ml-auto text-xs text-amber-500">.txt oder .csv</span>
+          </div>
+          <pre className="text-xs font-mono text-gray-700 px-4 py-3 leading-relaxed overflow-x-auto whitespace-pre">
+            {FORMAT_EXAMPLE}
+          </pre>
+          <div className="px-4 py-2 bg-amber-50 border-t border-amber-200 text-xs text-amber-600">
+            Mindestens 6 Spalten pro Zeile · Spalte 2–4: x, y, z · Spalte 6: Schichtname
+          </div>
+        </div>
+        <span className="px-6 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors">
+          Andere Datei wählen
+        </span>
+      </div>
+    );
+  }
+
   const details: { icon: string; title: string; hint: string } = (() => {
     switch (error.kind) {
       case "format":
@@ -183,14 +224,6 @@ function ErrorContent({ error }: { error: UploadError }) {
           icon: "🚫",
           title: `"${error.ext}"-Dateien werden nicht unterstützt`,
           hint: "Erlaubte Formate: .txt oder .csv — klicke oder ziehe eine andere Datei",
-        };
-      case "parse":
-        return {
-          icon: "⚠️",
-          title: "Dateiinhalt konnte nicht gelesen werden",
-          hint: error.detail
-            ? `Detail: ${error.detail}`
-            : "Bitte prüfe, ob die Datei Gauß-Punkt Schichtgrenzen-Daten enthält",
         };
       case "size":
         return {
