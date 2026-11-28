@@ -1,6 +1,7 @@
 import os
+import tempfile
 import numpy as np
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional
@@ -28,23 +29,32 @@ _DEFAULT_DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".
 DATA_FILE = os.environ.get("LAYER_DATA_FILE", _DEFAULT_DATA_FILE)
 _layer_data: dict = {}
 _grid_config: GridConfig | None = None
+_loaded_filename: str | None = None
 
 
 @app.on_event("startup")
 async def startup():
-    """Lädt die Schichtdaten beim Serverstart aus der Datei in den Arbeitsspeicher."""
-    global _layer_data, _grid_config
-    try:
-        _layer_data, _grid_config = lese_daten(DATA_FILE)
-    except Exception as e:
-        import logging
-        logging.error(f"Fehler beim Laden der Schichtdaten: {e}")
-        raise
+    global _layer_data, _grid_config, _loaded_filename
+    import logging
+    if os.path.exists(DATA_FILE):
+        try:
+            _layer_data, _grid_config = lese_daten(DATA_FILE)
+            _loaded_filename = os.path.basename(DATA_FILE)
+        except Exception as e:
+            logging.error(f"Fehler beim Laden der Schichtdaten: {e}")
+            raise
+    else:
+        logging.warning(f"Default-Datei nicht gefunden: {DATA_FILE} — warte auf Upload.")
 
 
 # ---------------------------------------------------------------------------
 # Pydantic models
 # ---------------------------------------------------------------------------
+
+class StatusResponse(BaseModel):
+    loaded: bool
+    filename: Optional[str]
+
 
 class GausspunktRequest(BaseModel):
     x: float
@@ -111,6 +121,37 @@ def _check_ready():
 def root():
     """Gibt den Betriebsstatus der API zurück."""
     return {"status": "ok", "message": "CheckLayer API läuft"}
+
+
+@app.get("/status", response_model=StatusResponse)
+def status():
+    """Gibt zurück ob Schichtdaten geladen sind und welche Datei aktiv ist."""
+    return StatusResponse(loaded=_grid_config is not None, filename=_loaded_filename)
+
+
+@app.post("/upload", response_model=StatusResponse)
+async def upload(file: UploadFile = File(...)):
+    """Lädt eine neue Schichtdaten-Datei hoch und ersetzt die aktiven Daten."""
+    global _layer_data, _grid_config, _loaded_filename
+    suffix = os.path.splitext(file.filename or "data.txt")[1] or ".txt"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = tmp.name
+    try:
+        new_data, new_config = lese_daten(tmp_path)
+    except Exception as e:
+        os.unlink(tmp_path)
+        raise HTTPException(status_code=422, detail=f"Fehler beim Lesen der Datei: {e}")
+    finally:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+    _layer_data = new_data
+    _grid_config = new_config
+    _loaded_filename = file.filename or "unbekannt"
+    return StatusResponse(loaded=True, filename=_loaded_filename)
 
 
 @app.post("/check-layer", response_model=LayerResponse)
