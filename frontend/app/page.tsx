@@ -103,7 +103,7 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
     setUploadError(null);
     // Validate content before hitting the network.
     const v = await validateContent(file);
-    if (v.validRows === 0) {
+    if (v.validRows === 0 || v.knownLayersFound.length === 0) {
       setUploadError({ kind: "content", v });
       onError?.();
       setLoading(false);
@@ -256,9 +256,14 @@ function ErrorContent({ error }: { error: UploadError }) {
       <div role="alert" className="w-full flex flex-col gap-4">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center text-4xl" aria-hidden="true">🔍</div>
-          <p className="text-lg font-bold text-orange-800">Dateiinhalt passt nicht zum Format</p>
+          <p className="text-lg font-bold text-orange-800">
+            {v.validRows === 0 ? "Dateiinhalt passt nicht zum Format" : "Keine bekannten Schichten erkannt"}
+          </p>
           <p className="text-sm text-orange-600">
-            {v.totalDataLines} Zeilen gelesen — <strong>0 gültige Datenpunkte</strong> erkannt
+            {v.validRows === 0
+              ? <>{v.totalDataLines} Zeilen gelesen — <strong>0 gültige Datenpunkte</strong> erkannt</>
+              : <><strong>{v.validRows} Datenpunkte</strong> erkannt, aber keine bekannten Schichtnamen (top, F, AC2, AS1, DC)</>
+            }
           </p>
         </div>
 
