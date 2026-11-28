@@ -31,8 +31,56 @@ function getExtension(filename: string): string {
   return idx >= 0 ? filename.slice(idx).toLowerCase() : "";
 }
 
+// Known layer names from this project — used for content validation heuristic.
+const KNOWN_LAYERS = new Set(["top", "f", "ac2", "as1", "dc"]);
+
+interface ContentValidation {
+  validRows: number;
+  totalDataLines: number;
+  layersFound: string[];
+  knownLayersFound: string[];
+  firstDataLine: string | null;
+  separator: "space" | "comma" | "semicolon" | "tab" | "unknown";
+}
+
+async function validateContent(file: File): Promise<ContentValidation> {
+  const text = await file.slice(0, 64 * 1024).text(); // first 64 KB is enough to judge
+  const lines = text.split("\n");
+  let validRows = 0;
+  let totalDataLines = 0;
+  let firstDataLine: string | null = null;
+  let separator: ContentValidation["separator"] = "unknown";
+  const layerSet = new Set<string>();
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    totalDataLines++;
+    if (firstDataLine === null) {
+      firstDataLine = line.length > 60 ? line.slice(0, 60) + "…" : line;
+      if (line.includes(","))      separator = "comma";
+      else if (line.includes("\t")) separator = "tab";
+      else if (line.includes(";")) separator = "semicolon";
+      else                         separator = "space";
+    }
+    const parts = line.split(/\s+/);
+    if (parts.length < 6) continue;
+    const x = parseFloat(parts[1]);
+    const y = parseFloat(parts[2]);
+    const z = parseFloat(parts[3]);
+    if (isNaN(x) || isNaN(y) || isNaN(z)) continue;
+    validRows++;
+    layerSet.add(parts[5]);
+  }
+
+  const layersFound = Array.from(layerSet).slice(0, 10);
+  const knownLayersFound = layersFound.filter(l => KNOWN_LAYERS.has(l.toLowerCase()));
+  return { validRows, totalDataLines, layersFound, knownLayersFound, firstDataLine, separator };
+}
+
 type UploadError =
   | { kind: "format"; ext: string }
+  | { kind: "content"; v: ContentValidation }
   | { kind: "parse"; detail: string }
   | { kind: "size" }
   | { kind: "network" };
@@ -53,6 +101,14 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
     }
     setLoading(true);
     setUploadError(null);
+    // Validate content before hitting the network.
+    const v = await validateContent(file);
+    if (v.validRows === 0) {
+      setUploadError({ kind: "content", v });
+      onError?.();
+      setLoading(false);
+      return;
+    }
     const form = new FormData();
     form.append("file", file);
     try {
@@ -90,16 +146,23 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
 
   const hasError = uploadError !== null;
 
-  const zoneClass = `rounded-2xl border-2 border-dashed p-14 flex flex-col items-center gap-5 cursor-pointer transition-all focus:outline-none focus:ring-2 ${
+  const isOrangeError = uploadError?.kind === "content";
+  const zoneClass = `rounded-2xl border-2 border-dashed flex flex-col items-center gap-5 cursor-pointer transition-all focus:outline-none focus:ring-2 ${
+    hasError ? "p-6" : "p-14"
+  } ${
     loading
       ? "bg-white border-blue-200 opacity-70 pointer-events-none"
       : isDragging
-        ? hasError
-          ? "border-red-400 bg-red-50 shadow-lg"
-          : "border-blue-500 bg-blue-50 shadow-lg"
-        : hasError
-          ? "bg-red-50 border-red-300 hover:border-red-400 hover:shadow-md focus:ring-red-400"
-          : "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50/40 hover:shadow-md focus:ring-blue-400"
+        ? isOrangeError
+          ? "border-orange-400 bg-orange-50 shadow-lg"
+          : hasError
+            ? "border-red-400 bg-red-50 shadow-lg"
+            : "border-blue-500 bg-blue-50 shadow-lg"
+        : isOrangeError
+          ? "bg-orange-50 border-orange-300 hover:border-orange-400 hover:shadow-md focus:ring-orange-400"
+          : hasError
+            ? "bg-red-50 border-red-300 hover:border-red-400 hover:shadow-md focus:ring-red-400"
+            : "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50/40 hover:shadow-md focus:ring-blue-400"
   }`;
 
   return (
@@ -175,7 +238,108 @@ const FORMAT_EXAMPLE = `# Jede Zeile: [id] [x] [y] [z] [col] [schicht]
 4  15.0  20.0  -7.95  0  AC2
 5  10.0  25.0  -5.45  0  F`;
 
+const SEPARATOR_LABEL: Record<string, string> = {
+  comma: "Komma-getrennt (CSV)",
+  semicolon: "Semikolon-getrennt",
+  tab: "Tab-getrennt",
+  space: "Leerzeichen-getrennt ✓",
+  unknown: "unbekannt",
+};
+
 function ErrorContent({ error }: { error: UploadError }) {
+  if (error.kind === "content") {
+    const { v } = error;
+    const sepOk = v.separator === "space";
+    const hasLayers = v.layersFound.length > 0;
+    const knownLayerList = ["top", "F", "AC2", "AS1", "DC"];
+    return (
+      <div role="alert" className="w-full flex flex-col gap-4">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center text-4xl" aria-hidden="true">🔍</div>
+          <p className="text-lg font-bold text-orange-800">Dateiinhalt passt nicht zum Format</p>
+          <p className="text-sm text-orange-600">
+            {v.totalDataLines} Zeilen gelesen — <strong>0 gültige Datenpunkte</strong> erkannt
+          </p>
+        </div>
+
+        {/* Side-by-side comparison */}
+        <div className="grid grid-cols-2 gap-3 text-xs">
+          <div className="bg-red-50 border border-red-200 rounded-xl p-3">
+            <p className="font-semibold text-red-700 mb-2 uppercase tracking-wide text-[10px]">Deine Datei</p>
+            <div className="space-y-1 text-red-800">
+              <div className="flex justify-between">
+                <span>Trenner:</span>
+                <span className={`font-mono ${sepOk ? "text-green-700" : "text-red-600 font-bold"}`}>
+                  {SEPARATOR_LABEL[v.separator]}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span>Datenpunkte:</span>
+                <span className="font-mono font-bold">{v.validRows}</span>
+              </div>
+              {v.firstDataLine && (
+                <div className="mt-2">
+                  <span className="text-red-500 text-[10px] uppercase">Erste Zeile:</span>
+                  <div className="font-mono bg-red-100 rounded px-2 py-1 mt-1 break-all">{v.firstDataLine}</div>
+                </div>
+              )}
+              {hasLayers && (
+                <div className="mt-2">
+                  <span className="text-red-500 text-[10px] uppercase">Schichten gefunden:</span>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {v.layersFound.map(l => (
+                      <span key={l} className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                        KNOWN_LAYERS.has(l.toLowerCase()) ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                      }`}>{l}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-green-50 border border-green-200 rounded-xl p-3">
+            <p className="font-semibold text-green-700 mb-2 uppercase tracking-wide text-[10px]">Erwartet</p>
+            <div className="space-y-1 text-green-800">
+              <div className="flex justify-between">
+                <span>Trenner:</span>
+                <span className="font-mono">Leerzeichen</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Spalten:</span>
+                <span className="font-mono">≥ 6</span>
+              </div>
+              <div className="mt-2">
+                <span className="text-green-600 text-[10px] uppercase">Beispielzeile:</span>
+                <div className="font-mono bg-green-100 rounded px-2 py-1 mt-1 text-[10px] leading-relaxed">
+                  1  10.0  20.0  -5.3  0  F
+                </div>
+              </div>
+              <div className="mt-2">
+                <span className="text-green-600 text-[10px] uppercase">Bekannte Schichten:</span>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {knownLayerList.map(l => (
+                    <span key={l} className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+                      v.knownLayersFound.map(k => k.toLowerCase()).includes(l.toLowerCase())
+                        ? "bg-green-200 text-green-800 ring-1 ring-green-400"
+                        : "bg-green-100 text-green-700"
+                    }`}>{l}</span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="text-center">
+          <span className="px-6 py-2 rounded-lg text-sm font-semibold bg-orange-600 text-white hover:bg-orange-700 transition-colors">
+            Andere Datei wählen
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   if (error.kind === "parse") {
     return (
       <div role="alert" className="w-full flex flex-col items-center gap-4 text-center">
