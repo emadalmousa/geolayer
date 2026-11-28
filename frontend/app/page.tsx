@@ -35,40 +35,80 @@ function IntroText({ centered, lastMargin }: { centered: boolean; lastMargin: st
   );
 }
 
+const ALLOWED_EXTENSIONS = [".txt", ".csv"];
+
+function getExtension(filename: string): string {
+  const idx = filename.lastIndexOf(".");
+  return idx >= 0 ? filename.slice(idx).toLowerCase() : "";
+}
+
+type UploadError =
+  | { kind: "format"; ext: string }
+  | { kind: "parse"; detail: string }
+  | { kind: "size" }
+  | { kind: "network" };
+
 function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<UploadError | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // Counter needed because dragleave fires when moving over child elements.
   const dragCounterRef = useRef(0);
 
   async function uploadFile(file: File) {
-    if (!file.name.endsWith(".txt")) {
-      setError("Nur .txt-Dateien werden unterstützt");
+    const ext = getExtension(file.name);
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      setUploadError({ kind: "format", ext: ext || "(kein)" });
       return;
     }
     setLoading(true);
-    setError(null);
+    setUploadError(null);
     const form = new FormData();
     form.append("file", file);
     try {
       const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: form });
+      if (res.status === 413) { setUploadError({ kind: "size" }); return; }
+      if (res.status === 422) {
+        const err = await res.json().catch(() => ({ detail: "" }));
+        setUploadError({ kind: "parse", detail: (err as { detail?: string }).detail ?? "" });
+        return;
+      }
       if (!res.ok) {
-        const err = await res.json().catch(() => ({ detail: res.statusText }));
-        throw new Error((err as { detail?: string }).detail ?? "Upload fehlgeschlagen");
+        setUploadError({ kind: "network" });
+        return;
       }
       onLoaded(file.name);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Unbekannter Fehler");
+    } catch {
+      setUploadError({ kind: "network" });
     } finally {
       setLoading(false);
     }
   }
 
   function openPicker() {
-    if (!loading) inputRef.current?.click();
+    if (!loading) { setUploadError(null); inputRef.current?.click(); }
   }
+
+  function clearErrorAndDrag() {
+    setUploadError(null);
+    dragCounterRef.current += 1;
+    setIsDragging(true);
+  }
+
+  const hasError = uploadError !== null;
+
+  const zoneClass = `rounded-2xl border-2 border-dashed p-14 flex flex-col items-center gap-5 cursor-pointer transition-all focus:outline-none focus:ring-2 ${
+    loading
+      ? "bg-white border-blue-200 opacity-70 pointer-events-none"
+      : isDragging
+        ? hasError
+          ? "border-red-400 bg-red-50 shadow-lg"
+          : "border-blue-500 bg-blue-50 shadow-lg"
+        : hasError
+          ? "bg-red-50 border-red-300 hover:border-red-400 hover:shadow-md focus:ring-red-400"
+          : "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50/40 hover:shadow-md focus:ring-blue-400"
+  }`;
 
   return (
     <div>
@@ -77,23 +117,12 @@ function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
         tabIndex={0}
         aria-label="Messdaten-Datei auswählen oder hierher ziehen"
         aria-busy={loading}
-        className={`rounded-2xl border-2 border-dashed p-14 flex flex-col items-center gap-5 cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-blue-400 ${
-          isDragging
-            ? "border-blue-500 bg-blue-50 shadow-lg"
-            : "bg-white border-blue-200 hover:border-blue-400 hover:bg-blue-50/40 hover:shadow-md"
-        }`}
+        className={zoneClass}
         onClick={openPicker}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openPicker();
-          }
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPicker(); }
         }}
-        onDragEnter={(e) => {
-          e.preventDefault();
-          dragCounterRef.current += 1;
-          setIsDragging(true);
-        }}
+        onDragEnter={(e) => { e.preventDefault(); clearErrorAndDrag(); }}
         onDragOver={(e) => e.preventDefault()}
         onDragLeave={() => {
           dragCounterRef.current -= 1;
@@ -107,28 +136,34 @@ function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
           if (file) uploadFile(file);
         }}
       >
-        <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center text-5xl" aria-hidden="true">
-          📂
-        </div>
-        <div className="text-center">
-          <p className="text-xl font-bold text-gray-800 mb-1">Messdatei auswählen</p>
-          <p className="text-sm text-gray-500">Datei hierher ziehen oder auf den Button klicken</p>
-          <p className="text-xs text-gray-400 mt-1">Format: .txt (Gauß-Punkt Schichtgrenzen)</p>
-        </div>
-        <span
-          className={`mt-1 px-8 py-3 rounded-lg text-base font-semibold shadow-sm transition-colors ${
-            loading
-              ? "bg-blue-400 text-white cursor-not-allowed"
-              : "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800"
-          }`}
-        >
-          {loading ? "⏳ Wird geladen…" : "Datei auswählen"}
-        </span>
+        {hasError ? (
+          <ErrorContent error={uploadError} />
+        ) : (
+          <>
+            <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center text-5xl" aria-hidden="true">
+              📂
+            </div>
+            <div className="text-center">
+              <p className="text-xl font-bold text-gray-800 mb-1">Messdatei auswählen</p>
+              <p className="text-sm text-gray-500">Datei hierher ziehen oder auf den Button klicken</p>
+              <p className="text-xs text-gray-400 mt-1">Erlaubte Formate: .txt, .csv</p>
+            </div>
+            <span
+              className={`mt-1 px-8 py-3 rounded-lg text-base font-semibold shadow-sm transition-colors ${
+                loading
+                  ? "bg-blue-400 text-white cursor-not-allowed"
+                  : "bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800"
+              }`}
+            >
+              {loading ? "⏳ Wird geladen…" : "Datei auswählen"}
+            </span>
+          </>
+        )}
       </div>
       <input
         ref={inputRef}
         type="file"
-        accept=".txt"
+        accept=".txt,.csv"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -136,11 +171,54 @@ function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
           e.target.value = "";
         }}
       />
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded px-4 py-3">
-          {error}
-        </p>
-      )}
+    </div>
+  );
+}
+
+function ErrorContent({ error }: { error: UploadError }) {
+  const details: { icon: string; title: string; hint: string } = (() => {
+    switch (error.kind) {
+      case "format":
+        return {
+          icon: "🚫",
+          title: `"${error.ext}"-Dateien werden nicht unterstützt`,
+          hint: "Erlaubte Formate: .txt oder .csv — klicke oder ziehe eine andere Datei",
+        };
+      case "parse":
+        return {
+          icon: "⚠️",
+          title: "Dateiinhalt konnte nicht gelesen werden",
+          hint: error.detail
+            ? `Detail: ${error.detail}`
+            : "Bitte prüfe, ob die Datei Gauß-Punkt Schichtgrenzen-Daten enthält",
+        };
+      case "size":
+        return {
+          icon: "📦",
+          title: "Datei ist zu groß (max. 50 MB)",
+          hint: "Bitte wähle eine kleinere Datei",
+        };
+      case "network":
+        return {
+          icon: "🔌",
+          title: "Verbindung zum Server fehlgeschlagen",
+          hint: "Läuft das Backend? Versuche es erneut",
+        };
+    }
+  })();
+
+  return (
+    <div role="alert" className="text-center flex flex-col items-center gap-3">
+      <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center text-5xl" aria-hidden="true">
+        {details.icon}
+      </div>
+      <div>
+        <p className="text-lg font-bold text-red-700 mb-1">{details.title}</p>
+        <p className="text-sm text-red-500">{details.hint}</p>
+      </div>
+      <span className="mt-1 px-6 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition-colors">
+        Erneut versuchen
+      </span>
     </div>
   );
 }
