@@ -16,6 +16,7 @@ interface Filter {
   zMax: number;
 }
 
+// Lädt Messpunkte vom Server und wendet dabei die aktiven Filtereinstellungen an
 async function fetchMesspunkte(
   filter: Filter,
   xRange: { min: number; max: number },
@@ -32,6 +33,7 @@ async function fetchMesspunkte(
 }
 
 
+// Seite zum Durchsuchen und Filtern aller Messpunkte in einer Tabelle
 export default function ExplorerPage() {
   const router = useRouter();
   const { loaded } = useDatasetStatus();
@@ -84,6 +86,7 @@ export default function ExplorerPage() {
     );
   }, [rows, search]);
 
+  // Lädt Messpunkte mit dem aktuellen Filter und aktualisiert die Tabelle
   async function load(filter: Filter) {
     setLoading(true);
     setError(null);
@@ -236,6 +239,7 @@ export default function ExplorerPage() {
   );
 }
 
+// Zeigt zwei gekoppelte Schieberegler für einen Wertebereich mit Minimum und Maximum an
 function RangePair({
   label,
   unit,

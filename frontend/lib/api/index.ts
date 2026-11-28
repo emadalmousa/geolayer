@@ -6,12 +6,14 @@ import type {
 
 export const API_BASE = "http://localhost:8000";
 
+// Holt die Modellgrenzen und Schichtkonfiguration vom Server
 export async function getModelBounds(): Promise<ModelBounds> {
   const res = await fetch(`${API_BASE}/meta`);
   if (!res.ok) throw new Error("Fehler bei /meta");
   return res.json();
 }
 
+// Schickt einen Gauß-Punkt an den Server und gibt zurück in welcher Bodenschicht er liegt
 export async function checkLayer(
   x: number,
   y: number,
@@ -31,6 +33,7 @@ export async function checkLayer(
 
 
 
+// Filterparameter zum Einschränken der Messpunktabfrage nach Grenze und Koordinaten
 export interface FilterParams {
   grenze?: string;
   x_min?: number;
@@ -39,6 +42,7 @@ export interface FilterParams {
   z_max?: number;
 }
 
+// Lädt gefilterte Messpunkte vom Server und gibt sie als Liste zurück
 export async function getMesspunkte(
   params: FilterParams = {}
 ): Promise<MesspunkteResponse> {
@@ -55,6 +59,7 @@ export async function getMesspunkte(
 
 
 
+// Löscht den aktiven Datensatz auf dem Server
 export async function resetDataset(): Promise<void> {
   await fetch(`${API_BASE}/reset`, { method: "POST" });
 }

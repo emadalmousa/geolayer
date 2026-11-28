@@ -7,6 +7,7 @@ interface DatasetPickerProps {
   onLoaded: (filename: string) => void;
 }
 
+// Kleines Popup-Fenster in der Navigation zum schnellen Wechseln des Datensatzes
 export function DatasetPicker({ onLoaded }: DatasetPickerProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -14,6 +15,7 @@ export function DatasetPicker({ onLoaded }: DatasetPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const dragCounterRef = useRef(0);
 
+  // Lädt eine neue Datei hoch und meldet nach erfolgreichem Upload den Dateinamen zurück
   async function uploadFile(file: File) {
     if (!file.name.endsWith(".txt")) {
       setError("Nur .txt-Dateien werden unterstützt");
@@ -37,6 +39,7 @@ export function DatasetPicker({ onLoaded }: DatasetPickerProps) {
     }
   }
 
+  // Verarbeitet eine per Drag-and-Drop abgelegte Datei
   function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     dragCounterRef.current = 0;

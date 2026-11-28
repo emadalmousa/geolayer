@@ -18,6 +18,7 @@ let _inflight: Promise<void> | null = null;
 let _generation = 0;
 const _listeners = new Set<() => void>();
 
+// Lädt die Modellkonfiguration vom Server und speichert sie im gemeinsamen Cache
 function _fetch() {
   if (_inflight) return;
   const gen = ++_generation;
@@ -40,6 +41,7 @@ function _fetch() {
     });
 }
 
+// Löscht den gespeicherten Cache und lädt die Konfiguration neu vom Server
 export function invalidateGrenzConfig() {
   _cachedConfig = null;
   _error = null;
@@ -47,6 +49,7 @@ export function invalidateGrenzConfig() {
   _fetch();
 }
 
+// Stellt die Modellkonfiguration bereit und gibt Lade- und Fehlerstatus zurück
 export function useGrenzConfig(): GrenzConfigState {
   const [state, setState] = useState<GrenzConfigState>({
     config: _cachedConfig,

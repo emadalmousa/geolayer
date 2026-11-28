@@ -6,6 +6,7 @@ import { useDatasetStatus } from "@/lib/useDatasetStatus";
 import { invalidateGrenzConfig } from "@/lib/useGrenzConfig";
 import { API_BASE, resetDataset } from "@/lib/api/index";
 
+// Zeigt den erklärenden Einleitungstext auf der Startseite an
 function IntroText() {
   return (
     <>
@@ -26,6 +27,7 @@ function IntroText() {
 
 const ALLOWED_EXTENSIONS = [".txt", ".csv"];
 
+// Gibt die Dateiendung eines Dateinamens in Kleinbuchstaben zurück
 function getExtension(filename: string): string {
   const idx = filename.lastIndexOf(".");
   return idx >= 0 ? filename.slice(idx).toLowerCase() : "";
@@ -43,6 +45,7 @@ interface ContentValidation {
   separator: "space" | "comma" | "semicolon" | "tab" | "unknown";
 }
 
+// Liest den Anfang einer Datei und prüft ob sie gültige Messpunktdaten enthält
 async function validateContent(file: File): Promise<ContentValidation> {
   const text = await file.slice(0, 64 * 1024).text(); // first 64 KB is enough to judge
   const lines = text.split("\n");
@@ -85,6 +88,7 @@ type UploadError =
   | { kind: "size" }
   | { kind: "network" };
 
+// Datei-Upload-Bereich der Drag-and-Drop und Dateiauswahl unterstützt
 function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => void; onError?: () => void }) {
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -93,6 +97,7 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
   // Counter needed because dragleave fires when moving over child elements.
   const dragCounterRef = useRef(0);
 
+  // Prüft die Datei, lädt sie hoch und meldet Erfolg oder Fehler zurück
   async function uploadFile(file: File) {
     const ext = getExtension(file.name);
     if (!ALLOWED_EXTENSIONS.includes(ext)) {
@@ -134,10 +139,12 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
     }
   }
 
+  // Öffnet den Dateiauswahl-Dialog des Browsers
   function openPicker() {
     if (!loading) { setUploadError(null); inputRef.current?.click(); }
   }
 
+  // Setzt den Fehlerzustand zurück und aktiviert den Drag-Modus
   function clearErrorAndDrag() {
     setUploadError(null);
     dragCounterRef.current += 1;
@@ -246,6 +253,7 @@ const SEPARATOR_LABEL: Record<string, string> = {
   unknown: "unbekannt",
 };
 
+// Zeigt eine passende Fehlermeldung je nach Art des Upload-Fehlers an
 function ErrorContent({ error }: { error: UploadError }) {
   if (error.kind === "content") {
     const { v } = error;
@@ -417,15 +425,18 @@ function ErrorContent({ error }: { error: UploadError }) {
   );
 }
 
+// Startseite der App mit Upload-Bereich und Weiterleitung nach erfolgreichem Upload
 export default function HomePage() {
   const router = useRouter();
   const { loaded, filename, refetch } = useDatasetStatus();
+  // Setzt den Server-Datensatz zurück wenn ein Upload-Fehler auftritt
   async function handleError() {
     try { await resetDataset(); } catch { /* ignore if backend unreachable */ }
     invalidateGrenzConfig();
     refetch();
   }
 
+  // Aktualisiert den Status nach erfolgreichem Upload und leitet zum Explorer weiter
   function handleLoaded(_uploadedFilename: string) {
     refetch();
     invalidateGrenzConfig();

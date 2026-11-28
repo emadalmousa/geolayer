@@ -17,6 +17,7 @@ let _inflight: Promise<void> | null = null;
 let _generation = 0;
 const _listeners = new Set<() => void>();
 
+// Fragt den Ladestatus der Datei beim Server ab und benachrichtigt alle Listener
 function _fetch() {
   if (_inflight) return;
   const gen = ++_generation;
@@ -32,6 +33,7 @@ function _fetch() {
     .finally(() => { _inflight = null; });
 }
 
+// Gibt zurück ob eine Datei geladen ist, wie sie heißt und eine Funktion zum Neu-Laden
 export function useDatasetStatus(): DatasetStatus {
   const [status, setStatus] = useState<{ loaded: boolean; filename: string | null }>(
     _cached ?? { loaded: false, filename: null }

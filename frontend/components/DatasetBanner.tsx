@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useDatasetStatus } from "@/lib/useDatasetStatus";
 
+// Zeigt einen Warnhinweis an wenn keine Datei geladen ist und man nicht auf der Startseite ist
 export function DatasetBanner() {
   const { loaded } = useDatasetStatus();
   const pathname = usePathname();

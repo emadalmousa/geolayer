@@ -1,12 +1,14 @@
 export type Grenze = string;
 export type Schicht = string;
 
+// Antwort des Servers wenn eine Bodenschicht für einen Gauß-Punkt bestimmt wurde
 export interface LayerResponse {
   layer: string;
   z_boundaries: Record<string, number>;
   message: string;
 }
 
+// Ein einzelner Messpunkt mit Schichtname und seinen Koordinaten
 export interface Messpunkt {
   grenze: string;
   x: number;
@@ -14,6 +16,7 @@ export interface Messpunkt {
   z: number;
 }
 
+// Serverantwort mit der Gesamtzahl und der Liste aller Messpunkte
 export interface MesspunkteResponse {
   count: number;
   punkte: Messpunkt[];

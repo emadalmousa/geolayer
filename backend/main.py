@@ -30,6 +30,7 @@ _grid_config: GridConfig | None = None
 _loaded_filename: str | None = None
 
 
+# Lädt beim Serverstart automatisch eine Datei, wenn die Umgebungsvariable gesetzt ist
 @app.on_event("startup")
 async def startup():
     global _layer_data, _grid_config, _loaded_filename
@@ -91,6 +92,7 @@ class ModelBoundsResponse(BaseModel):
 # Helper functions
 # ---------------------------------------------------------------------------
 
+# Prüft ob Daten geladen sind und bricht mit einem Fehler ab wenn nicht
 def _check_ready():
     """Wirft HTTP 503 wenn die Schichtdaten noch nicht geladen wurden."""
     if _grid_config is None:
@@ -101,12 +103,14 @@ def _check_ready():
 # Endpoints
 # ---------------------------------------------------------------------------
 
+# Gibt eine kurze Meldung zurück damit man sieht dass die API läuft
 @app.get("/")
 def root():
     """Gibt den Betriebsstatus der API zurück."""
     return {"status": "ok", "message": "CheckLayer API läuft"}
 
 
+# Teilt dem Frontend mit ob eine Datei geladen ist und wie sie heißt
 @app.get("/status", response_model=StatusResponse)
 def status():
     """Gibt zurück ob Schichtdaten geladen sind und welche Datei aktiv ist."""
@@ -116,6 +120,7 @@ def status():
 _MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 
 
+# Löscht alle geladenen Daten und setzt den Server zurück
 @app.post("/reset", response_model=StatusResponse)
 def reset():
     """Löscht die aktiven Schichtdaten und setzt den Server in den leeren Zustand zurück."""
@@ -126,6 +131,7 @@ def reset():
     return StatusResponse(loaded=False, filename=None)
 
 
+# Nimmt eine hochgeladene Datei entgegen, liest sie ein und macht sie zur aktiven Datei
 @app.post("/upload", response_model=StatusResponse)
 async def upload(file: UploadFile = File(...)):
     """Lädt eine neue Schichtdaten-Datei hoch und ersetzt die aktiven Daten."""
@@ -152,6 +158,7 @@ async def upload(file: UploadFile = File(...)):
     return StatusResponse(loaded=True, filename=_loaded_filename)
 
 
+# Bestimmt zu welcher Bodenschicht ein Gauß-Punkt mit den Koordinaten x, y, z gehört
 @app.post("/check-layer", response_model=LayerResponse)
 def check_layer(req: GausspunktRequest):
     """Bestimmt die Bodenschicht eines Gauß-Punktes und gibt alle Grenzwerte zurück."""
@@ -169,6 +176,7 @@ def check_layer(req: GausspunktRequest):
     )
 
 
+# Liefert alle Messpunkte zurück, optional gefiltert nach Grenze und Koordinatenbereich
 @app.get("/messpunkte")
 def messpunkte(
     grenze: Optional[str] = Query(None),
@@ -203,6 +211,7 @@ def messpunkte(
     return {"count": len(all_points), "punkte": all_points}
 
 
+# Gibt alle Modellinformationen zurück die das Frontend zum Anzeigen und Filtern braucht
 @app.get("/meta", response_model=ModelBoundsResponse)
 def meta():
     """Gibt die Modellgrenzen, Gitterdaten und Schichtkonfiguration zurück."""
