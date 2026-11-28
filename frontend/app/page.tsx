@@ -1,14 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useDatasetStatus } from "@/lib/useDatasetStatus";
 import { useGrenzConfig, invalidateGrenzConfig } from "@/lib/useGrenzConfig";
 import { resolveColor } from "@/components/grenzeColors";
 import { API_BASE } from "@/lib/api/index";
-
-const LAST_FILENAME_KEY = "lastDatasetFilename";
 
 const featureCards = [
   { href: "/check-layer", icon: "🔍", title: "CheckLayer", description: "Bestimme die Bodenschicht an einem beliebigen (x, y, z)-Punkt mit interpolierten Schichtgrenzen." },
@@ -151,16 +149,8 @@ export default function HomePage() {
   const router = useRouter();
   const { loaded, filename, refetch } = useDatasetStatus();
   const { config, error } = useGrenzConfig();
-  const [lastFilename, setLastFilename] = useState<string | null>(null);
 
-  // localStorage is read in an effect so server and client initial renders match.
-  useEffect(() => {
-    const stored = localStorage.getItem(LAST_FILENAME_KEY);
-    if (stored) setLastFilename(stored);
-  }, []);
-
-  function handleLoaded(uploadedFilename: string) {
-    localStorage.setItem(LAST_FILENAME_KEY, uploadedFilename);
+  function handleLoaded(_uploadedFilename: string) {
     refetch();
     invalidateGrenzConfig();
     router.push("/explorer");
@@ -172,11 +162,6 @@ export default function HomePage() {
         <div className="max-w-2xl w-full">
           <IntroText centered lastMargin="mb-10" />
           <UploadZone onLoaded={handleLoaded} />
-          {lastFilename && (
-            <p className="mt-4 text-sm text-gray-500 text-center">
-              Zuletzt verwendet: <span className="font-mono text-gray-700">{lastFilename}</span> — lade die Datei erneut hoch um fortzufahren
-            </p>
-          )}
         </div>
       </div>
     );
