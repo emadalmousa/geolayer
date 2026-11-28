@@ -29,20 +29,6 @@ async function fetchMesspunkte(
   return data.punkte;
 }
 
-function exportCsv(rows: Messpunkt[], filter: Filter) {
-  const header = "grenze,x,y,z";
-  const lines = rows.map((p) => `${p.grenze},${p.x},${p.y},${p.z}`);
-  const blob = new Blob([[header, ...lines].join("\n")], {
-    type: "text/csv;charset=utf-8",
-  });
-  const name = `messpunkte_${filter.grenze || "alle"}_x${filter.xMin}-${filter.xMax}_z${filter.zMin}-${filter.zMax}.csv`;
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export default function ExplorerPage() {
   const { config } = useGrenzConfig();
@@ -117,7 +103,7 @@ export default function ExplorerPage() {
     <div className="p-8 max-w-5xl mx-auto">
       <h1 className="text-2xl font-bold text-gray-900 mb-1">Messpunkte</h1>
       <p className="text-gray-500 mb-6 text-sm">
-        Alle Messpunkte der Schichtgrenzen — filtern, sortieren und exportieren.
+        Alle Messpunkte der Schichtgrenzen — filtern und sortieren.
       </p>
 
       {zSpan && config && (
@@ -205,14 +191,6 @@ export default function ExplorerPage() {
             className="px-4 py-2 rounded border border-gray-300 text-gray-700 text-sm hover:bg-gray-100"
           >
             Zurücksetzen
-          </button>
-          <button
-            type="button"
-            disabled={rows.length === 0}
-            onClick={() => exportCsv(rows, applied)}
-            className="ml-auto px-4 py-2 rounded border border-gray-300 text-gray-700 text-sm hover:bg-gray-100 disabled:opacity-40"
-          >
-            Als CSV exportieren
           </button>
         </div>
       </form>

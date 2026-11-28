@@ -10,7 +10,7 @@ import { API_BASE } from "@/lib/api/index";
 
 const featureCards = [
   { href: "/check-layer", icon: "🔍", title: "CheckLayer", description: "Bestimme die Bodenschicht an einem beliebigen (x, y, z)-Punkt mit interpolierten Schichtgrenzen." },
-  { href: "/explorer", icon: "📊", title: "Messpunkte", description: "Durchsuche und filtere alle Messpunkte. Suche nach Schicht, Koordinaten oder exportiere als CSV." },
+  { href: "/explorer", icon: "📊", title: "Messpunkte", description: "Durchsuche und filtere alle Messpunkte. Suche nach Schicht, Koordinaten oder z-Bereich." },
   { href: "/querschnitt", icon: "📐", title: "Querschnitt", description: "Visualisiere die Schichthöhen für einen vertikalen Querschnitt bei einem gegebenen x-Wert." },
   { href: "/visualisierung", icon: "🗺️", title: "3D-Visualisierung", description: "Interaktive 3D-Darstellung der Schichtoberflächen als Höhenraster." },
 ];
