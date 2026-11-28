@@ -129,19 +129,23 @@ def status():
     return StatusResponse(loaded=_grid_config is not None, filename=_loaded_filename)
 
 
+_MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
+
+
 @app.post("/upload", response_model=StatusResponse)
 async def upload(file: UploadFile = File(...)):
     """Lädt eine neue Schichtdaten-Datei hoch und ersetzt die aktiven Daten."""
     global _layer_data, _grid_config, _loaded_filename
+    content = await file.read(_MAX_UPLOAD_BYTES + 1)
+    if len(content) > _MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Datei zu groß (max. 50 MB)")
     suffix = os.path.splitext(file.filename or "data.txt")[1] or ".txt"
     with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        content = await file.read()
         tmp.write(content)
         tmp_path = tmp.name
     try:
         new_data, new_config = lese_daten(tmp_path)
     except Exception as e:
-        os.unlink(tmp_path)
         raise HTTPException(status_code=422, detail=f"Fehler beim Lesen der Datei: {e}")
     finally:
         try:
