@@ -93,9 +93,32 @@ npm run dev
 
 | URL | Beschreibung |
 |-----|-------------|
-| http://localhost:3000 | Frontend (Next.js) |
+| http://localhost:3000 | Frontend (Next.js) — Homepage mit Upload-Zone |
 | http://localhost:8000/docs | API Dokumentation (Swagger) |
 | http://localhost:8000 | Backend direkt |
+
+---
+
+## Erste Schritte
+
+### Datei laden
+
+Die App startet ohne Daten:
+
+1. Öffnen Sie http://localhost:3000
+2. Sie sehen die Upload-Zone mit Drag & Drop
+3. Ziehen Sie eine `.txt` Datei rein ODER klick "Datei auswählen"
+4. Nach erfolgreichem Upload: Automatisch redirect zu `/explorer`
+
+### Oder mit ENV-Variable starten
+
+Wenn Sie eine Datei beim Startup laden möchten:
+
+```bash
+export LAYER_DATA_FILE=/path/to/your/data.txt
+cd backend
+uvicorn main:app --port 8000 --reload
+```
 
 ---
 
@@ -115,9 +138,8 @@ lsof -ti:8000 | xargs kill -9
 lsof -ti:3000 | xargs kill -9
 ```
 
-**`layer boundaries.txt` nicht gefunden:**
-→ Die Datei muss im Projektroot liegen (neben `start.sh`). Pfad prüfen:
+**Homepage zeigt "Laden…" oder Upload-Zone ist leer**
+→ Das ist normal! Laden Sie eine `.txt` Datei hoch.
 
-```bash
-ls "layer boundaries.txt"
-```
+**"Datei-Format nicht unterstützt"**
+→ Nur `.txt` Dateien werden akzeptiert. Prüfen Sie die Dateiendung.

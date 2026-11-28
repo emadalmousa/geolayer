@@ -41,24 +41,40 @@ Warten Sie bis Sie sehen:
 
 ## Erste Aktionen
 
+### Datei laden (wenn nicht geladen)
+
+Wenn die Seite startet ohne dass Daten geladen sind:
+
+1. Sie sehen die Intro und eine prominente Upload-Zone
+2. Entweder:
+   - **Datei hierher ziehen** (Drag & Drop)
+   - **Klick auf "Datei auswählen"** und durchsuchen
+3. Die Datei wird validiert (muss `.txt` sein)
+4. Nach erfolgreichem Upload: Automatisch redirect zu `/explorer`
+
 ### Check-Layer (Schicht prüfen)
 
-1. Klick auf "Gauß-Punkt prüfen"
+1. Von der Startseite: Klick auf "CheckLayer"-Karte
 2. Geben Sie ein: x=100, y=0, z=-3
 3. Klick "Absenden"
 4. Sie sehen: Schicht "AC2" + alle Grenzwerte
 
 ### Querschnitt (Vertikalschnitt)
 
-1. Klick auf "Querschnitt"
+1. Von der Startseite: Klick auf "Querschnitt"-Karte
 2. Geben Sie x=100 ein
 3. Sie sehen: Diagramm mit allen Schichten bei x=100
 
-### Profil (Detailanzeige)
+### Daten-Explorer (Tabelle & Suche)
 
-1. Klick auf "Profil"
-2. Geben Sie x=100, y=0 ein
-3. Sie sehen: Tabelle mit allen Grenzen und Schichtdicken
+1. Von der Startseite: Klick auf "Daten-Explorer"-Karte
+2. Sie sehen eine Summary-Bar mit:
+   - Anzahl der Messpunkte
+   - Anzahl der Schichten
+   - z-Bereich (Minimum und Maximum)
+3. Oben: Text-Suchfeld zum Filtern nach Schicht, x, y oder z
+4. Filter die Daten mit den Dropdown-Menüs oder der Suchleiste
+5. Optionaler Export als CSV
 
 ## Probleme?
 

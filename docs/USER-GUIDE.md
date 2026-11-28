@@ -68,32 +68,31 @@ Standard-Datei: `/home/emad-almousa/src/uni/geolayer/layer boundaries.txt` (6 Gr
 
 ## Verwendung der App
 
-### 0. Dataset auswählen (Neu!)
+### 0. Startseite — Dateiladung
 
-Die App starten Sie immer mit einer aktiven Datei (Standard: `layer boundaries.txt`). Sie können jederzeit eine andere Datei hochladen:
+Wenn Sie die App zum ersten Mal öffnen (und keine Datei geladen ist):
 
-**UI-Ort:** Navigation oben rechts — Button "Dataset" (orange wenn keine Datei geladen)
+1. **Zwei-Zustand Design:**
+   - **Zustand A (Datei fehlt):** Intro-Text + prominente Upload-Zone
+   - **Zustand B (Datei geladen):** Feature-Karten + Schichttabelle
 
-**Datei wechseln:**
-1. Klick auf "Dataset" in der Navigation
-2. Panel öffnet sich mit Dateiauswahl
-3. Entweder:
-   - **Datei ziehen & ablegen** (Drag & Drop)
-   - **Klick auf "Datei wählen"** und durchsuchen
-4. Datei wird validiert (muss `.txt` sein)
-5. Bei erfolgreichem Upload:
-   - Alle Daten aktualisieren sich automatisch
-   - Banner verschwindet (wenn Datei aktiv)
-   - Alle Formulare werden mit neuen Bereichen (x_min, y_min, z_min, etc.) aktualisiert
+2. **Datei hochladen:**
+   - **Drag & Drop:** Ziehen Sie eine `.txt` Datei in die Upload-Zone
+   - **Oder:** Klick auf den Button "Datei auswählen" und durchsuchen
+   - Format-Prüfung: Nur `.txt` Dateien werden akzeptiert
+   - Bei erfolgreichem Upload: Automatisch redirect zu `/explorer`
 
-**Info:** Sie können auch ohne geladen Datei starten (wenn `layer boundaries.txt` fehlt). In diesem Fall:
-- Backend zeigt eine Warnung (aber kein Fehler)
-- UI zeigt ein oranges "Dataset" Banner
-- Sie MÜSSEN eine Datei hochladen, bevor Sie die App nutzen können
+3. **Zuletzt verwendet:**
+   - localStorage speichert den letzten Dateinamen
+   - Dieser wird als Hinweis angezeigt ("Zuletzt verwendet: filename.txt")
 
-### 1. Startseite
+### 1. Navigation & Features
 
-Wählen Sie die gewünschte Funktion aus den Navigations-Schaltflächen.
+Nach dem Laden einer Datei sehen Sie die Startseite mit Feature-Karten:
+- **CheckLayer** — Schicht für Gauß-Punkt bestimmen
+- **Daten-Explorer** — Tabelle, Filter, Suche
+- **Querschnitt** — Vertikaler Schnitt
+- **3D-Visualisierung** — Höhenraster (geplant)
 
 ### 2. Gauß-Punkt prüfen (`/check-layer`)
 
@@ -150,17 +149,32 @@ Detaillierte Analyse an einer Koordinate:
 
 ### 5. Daten erkunden (`/explorer`)
 
-Filtern und durchsuchen Sie alle Messpunkte:
+Filtern, durchsuchen und exportieren Sie alle Messpunkte:
 
-**Filter:**
+**Summary-Bar (oben):**
+- **Messpunkt-Zähler:** Anzahl gefilterte Punkte
+- **Schichten-Zähler:** Anzahl unterschiedlicher Schichten
+- **z-Bereich:** Min/Max Höhenwerte der Tabelle
+
+**Textsuche:**
+- Suchfeld durchsucht nach: Schicht, x-Koordinate, y-Koordinate, z-Höhe
+- Echtzeit-Filterung (während Sie tippen)
+- Case-insensitive
+
+**Erweiterte Filter:**
 - Nach Grenze (TOP, F, AC2, AS1, AS2, DC)
-- Nach x-Bereich
-- Nach z-Bereich
+- Nach x-Bereich (Slider oder Eingabefeld)
+- Nach z-Bereich (Slider oder Eingabefeld)
+- Filter-Button zum Anwenden
 
-**Output:**
-- Tabelle mit gefilterten Punkten
-- Gesamtanzahl der Punkte
-- Exportierbar als CSV (geplant)
+**Tabelle:**
+- Jede Zeile hat einen farbigen linken Rand (Schichtfarbe)
+- Sortierbar nach Spalten
+- Exportierbar als CSV
+
+**Export:**
+- Klick "CSV exportieren"
+- Datei wird heruntergeladen mit aktuellem Filter im Dateinamen
 
 ## API-Referenz
 
@@ -445,18 +459,21 @@ Falls unbekannte Grenzen per HSL-Farbkreis färbig werden: erweitern Sie `KNOWN_
 - Daten-Struktur: Grid-basiert, dynamisch erkannt aus Datei
 - **Datensatz-Switcher:** Runtime-Upload via `POST /upload`, pub/sub Pattern via `useDatasetStatus()` Hook
 
-### Datensatz-Switcher-Architektur
+### Datensatz-Switcher & Homepage-Design — Architektur
 
-**Backend:**
+**Backend (Phase 9+):**
 - `GET /status` — gibt an ob Daten geladen sind
 - `POST /upload` — akzeptiert `.txt` Datei, parst mit `lese_daten()`, ersetzt in-memory Daten
-- Startup ist non-fatal (Warnung wenn default-Datei fehlt, startet aber)
+- Startup ist non-fatal (keine Default-Datei nötig; wartet auf Upload)
+- ENV-Variable `LAYER_DATA_FILE` optional (für initialisierung beim Startup)
 
-**Frontend:**
+**Frontend (Phase 9+):**
 - `lib/useDatasetStatus.ts` — Singleton Hook mit pub/sub; pollst `/status` beim Mount; `refetch()` invalidiert Cache
+- `lib/useGrenzConfig.ts` — Error-State Handling (fetch-Fehler werden surfaced, nicht verborgen)
 - `components/DatasetPicker.tsx` — Drag & Drop + Dateiauswahl; validiert `.txt` Extension
-- `components/DatasetBanner.tsx` — Warn-Banner wenn keine Datei geladen
+- `components/DatasetBanner.tsx` — (auf Homepage suppressed) Warn-Banner wenn keine Datei geladen
 - `components/Navigation.tsx` — Dataset-Button mit Filename; orange wenn keine Datei
-- `app/layout.tsx` — DatasetBanner über Seiteninhalten
+- `app/page.tsx` — Zwei-Zustand Homepage: ohne Datei → Upload-Zone; mit Datei → Feature-Karten
+- `app/explorer/page.tsx` — Summary-Bar, Text-Suche, farbige Zeilen-Ränder
 
 Siehe auch: `ARCHITECTURE.md` und `DYNAMIC-SYSTEM.md` für technische Details.

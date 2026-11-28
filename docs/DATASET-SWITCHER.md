@@ -1,18 +1,25 @@
 # Dataset-Switcher — Dynamisches Laden von Schichtdaten
 
-**Version:** Phase 8+  
+**Version:** Phase 9 (Homepage-Redesign)  
 **Zuletzt aktualisiert:** 2026-11-28
 
 ## Überblick
 
 Der **Dataset-Switcher** ermöglicht es, zur Laufzeit verschiedene `.txt` Layer-Dateien hochzuladen und zu wechseln, ohne den Server neu zu starten. Dies ersetzt die alte ENV-Variable-Methode.
 
-**Was ist neu:**
+**Was ist neu (Phase 8+):**
 - `GET /status` — Aktuelle Dateiladestate
 - `POST /upload` — Datei hochladen + wechseln
 - UI-Komponenten für Dateiauswahl (Drag & Drop, Datei-Picker)
 - Pub/Sub-Hook für Frontend-State-Management
 - Non-fatal Startup: Backend lädt weiter auch wenn Default-Datei fehlt
+
+**Verbesserungen (Phase 9):**
+- Zwei-Zustand Homepage-Design (Upload-Zone vs. Feature-Karten)
+- Error-State Handling in `useGrenzConfig.ts`
+- localStorage speichert zuletzt geladenen Dateinamen
+- DatasetBanner auf Homepage suppressed (Upload-Zone ist prominent)
+- Explorer mit Summary-Bar und Text-Suche
 
 ## Architektur
 

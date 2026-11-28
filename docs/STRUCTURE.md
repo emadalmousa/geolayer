@@ -23,7 +23,8 @@ Kompletter Überblick über das Geolayer-Projekt — Verzeichnisse, Dateien, und
 │           ├── phase-5-querschnitt.md
 │           ├── phase-6-explorer.md
 │           ├── phase-7-3d-viz.md (geplant)
-│           └── phase-8-dynamic-system.md (aktuell)
+│           ├── phase-8-dynamic-system.md
+│           └── phase-9-homepage-redesign.md (aktuell)
 │
 ├── backend/
 │   ├── main.py                   ← FastAPI-Server
@@ -118,7 +119,8 @@ Kompletter Überblick über das Geolayer-Projekt — Verzeichnisse, Dateien, und
 | Phase 5 | `/home/emad-almousa/src/uni/geolayer/docs/implementations/phases/phase-5-querschnitt.md` | Querschnitt |
 | Phase 6 | `/home/emad-almousa/src/uni/geolayer/docs/implementations/phases/phase-6-explorer.md` | Data Explorer |
 | Phase 7 | `/home/emad-almousa/src/uni/geolayer/docs/implementations/phases/phase-7-3d-viz.md` | 3D-Visualisierung (geplant) |
-| Phase 8 | `/home/emad-almousa/src/uni/geolayer/docs/implementations/phases/phase-8-dynamic-system.md` | Dynamisches System (aktuell) |
+| Phase 8 | `/home/emad-almousa/src/uni/geolayer/docs/implementations/phases/phase-8-dynamic-system.md` | Dynamisches System |
+| Phase 9 | `/home/emad-almousa/src/uni/geolayer/docs/implementations/phases/phase-9-homepage-redesign.md` | Homepage-Redesign (aktuell) |
 
 ## Environment-Variablen
 
@@ -207,10 +209,11 @@ Alle Dokumentation:
 - `README.md` — Start hier!
 - `ARCHITECTURE.md` — Systemdesign
 - `DYNAMIC-SYSTEM.md` — Phase 8 Details
+- `DATASET-SWITCHER.md` — Runtime File Upload
 - `USER-GUIDE.md` — Benutzer-Anleitung
 - `API-REFERENCE.md` — Endpoint-Doku
 - `STRUCTURE.md` — Diese Datei (Pfade)
-- `implementations/phases/` — Phasen-Details (1-8)
+- `implementations/phases/` — Phasen-Details (1-9)
 
 ### `/` (Root)
 
@@ -265,11 +268,11 @@ Wenn Sie eine neue Datei hinzufügen:
 - **Benutzer-Handbuch**: [USER-GUIDE.md](USER-GUIDE.md)
 - **Architektur**: [ARCHITECTURE.md](ARCHITECTURE.md)
 - **API-Referenz**: [API-REFERENCE.md](API-REFERENCE.md)
-- **Aktuelle Phase**: [phase-8-dynamic-system.md](implementations/phases/phase-8-dynamic-system.md)
+- **Aktuelle Phase**: [phase-9-homepage-redesign.md](implementations/phases/phase-9-homepage-redesign.md)
 - **Alle Phasen**: [implementations/phases/](implementations/phases/)
 
 ---
 
-**Dokumentation Version**: Phase 8  
-**Zuletzt aktualisiert**: 2026-11-20  
-**Projekt-Root**: `/home/emad-almousa/src/uni/geolayer/`
+**Dokumentation Version**: Phase 9 (Homepage-Redesign)  
+**Zuletzt aktualisiert**: 2026-11-28  
+**Projekt-Root**: `/home/emad-almousa/src/uni/PROJEKTMASTER/geolayer/`

@@ -36,24 +36,24 @@ class GridConfig:
 
 ### `main.py` — FastAPI Server
 
-Lädt die Schichtdaten beim Start und stellt REST-Endpoints zur Verfügung:
+Startet ohne Default-Datei und stellt REST-Endpoints zur Verfügung:
 
-- **`GET /status`** — Datenladestate (neu!)
-- **`POST /upload`** — Datei hochladen + wechseln (neu!)
+- **`GET /status`** — Datenladestate: `{loaded: bool, filename: string | null}`
+- **`POST /upload`** — Datei hochladen + parsen, ersetzt in-memory Daten (50 MB limit)
 - `POST /check-layer` — Schicht für Gauß-Punkt bestimmen
 - `GET /profil?x=...&y=...` — Bodenprofil an Koordinate
 - `GET /querschnitt?x=...` — Vertikaler Querschnitt
 - `GET /messpunkte` — Gefilterte Messdaten
 - `GET /oberflaeche?grenze=...` — 3D-Höhenraster
 - `GET /schichten` — Liste aller Grenzen, Schichten, Farben
-- `GET /meta` — Modellgrenzen + Schichtkonfiguration
+- `GET /meta` — Modellgrenzen + Schichtkonfiguration (HTTP 503 wenn keine Datei)
 
-ENV-Variable: `LAYER_DATA_FILE` (Standard: `../layer boundaries.txt`)
-
-**Datensatz-Switcher (neu!):**
-- Startup ist jetzt non-fatal (Backend lädt weiter auch ohne Default-Datei)
-- Datei kann zur Laufzeit mit `POST /upload` gewechselt werden (50 MB limit)
+**Startup-Verhalten (Phase 9):**
+- Backend startet ohne Default-Datei (non-fatal)
+- Wartet auf `POST /upload` oder `LAYER_DATA_FILE` Env-Variable
 - Globale State wird atomar ersetzt (`_layer_data`, `_grid_config`, `_loaded_filename`)
+
+**ENV-Variable:** `LAYER_DATA_FILE` (optional; wenn gesetzt, wird beim Startup geladen)
 
 ## Frontend (`/home/emad-almousa/src/uni/geolayer/frontend/`)
 
@@ -61,8 +61,13 @@ ENV-Variable: `LAYER_DATA_FILE` (Standard: `../layer boundaries.txt`)
 
 - **`types.ts`** — TypeScript-Interfaces für alle API-Responses
 - **`api.ts`** — Fetch-Wrapper für alle Backend-Endpoints
-- **`useGrenzConfig.ts`** — React Hook mit Singleton-Cache für `/meta`
-- **`useDatasetStatus.ts`** — React Hook mit pub/sub für Dataset-State (neu!)
+- **`useGrenzConfig.ts`** — React Hook mit Singleton-Cache für `/meta` + Error-State Handling (neu!)
+  - Surfaced Fehler statt infinite loading
+  - pub/sub Pattern für alle Subscriber
+  - `invalidateGrenzConfig()` löscht Cache und re-fetcht
+- **`useDatasetStatus.ts`** — React Hook mit pub/sub für Dataset-State
+  - Pollst `/status` beim Mount
+  - `refetch()` invalidiert Cache
 
 ### Komponenten (`components/`)
 
@@ -70,17 +75,21 @@ Alle Komponenten nehmen `config: ModelBounds` als Prop und sind daher vollständ
 
 - `LayerResult` — Schichtzuordnung anzeigen
 - `CrossSection` — Querschnitt-Visualisierung
-- `DataTable` — Tabelle mit Messdaten
-- `Navigation` — Seiten-Navigation
-- **`DatasetPicker.tsx`** — Drag & Drop + File Picker für Upload (neu!)
-- **`DatasetBanner.tsx`** — Warn-Banner wenn keine Datei geladen (neu!)
+- `DataTable` — Tabelle mit Messdaten, farbige Zeilen-Ränder pro Schicht
+- `Navigation` — Seiten-Navigation (alle 5 Routes)
+- **`DatasetPicker.tsx`** — Drag & Drop + File Picker für Upload
+- **`DatasetBanner.tsx`** — Warn-Banner wenn keine Datei geladen (auf Homepage suppressed)
 
 ### Seiten (`app/`)
 
-- `page.tsx` — Startseite
+- `page.tsx` — Startseite (Zwei-Zustand Design)
+  - **State A:** Keine Datei → Upload-Zone (Drag & Drop, Datei-Picker)
+  - **State B:** Datei geladen → Feature-Karten + Schichttabelle
+  - localStorage speichert zuletzt geladenen Dateinamen
 - `check-layer/page.tsx` — Gauß-Punkt-Abfrage
 - `querschnitt/page.tsx` — Querschnitt-Viewer
-- `explorer/page.tsx` — Daten-Explorer
+- `explorer/page.tsx` — Daten-Explorer mit Summary-Bar, Textsuche, farbigen Rändern
+- `profil/page.tsx` — Bodenprofil-Detail
 
 ## Dateiformat — `layer boundaries.txt`
 
@@ -104,12 +113,34 @@ section x     y      z_abs    z_rel   layer
 
 Die Datei kann **beliebig viele Grenzen, x/y-Werte und Gitter-Auflösungen** enthalten — alles wird automatisch erkannt.
 
-## Datenflusss
+## Datenflusss (Phase 9)
 
-1. **Backend-Start**: `main.py` startup lädt Datei → extrahiert Grenzen, x_vals, y_vals → speichert `GridConfig`
-2. **Frontend-Start**: `useGrenzConfig()` ruft `/meta` ab → cacht `ModelBounds`
-3. **Benutzer-Input**: Komponenten verwenden `ModelBounds` für dynamische UI (Farben, Achsenbereiche, Listen)
-4. **API-Call**: Frontend sendet Parameter → Backend berechnet Ergebnis mit `config`
+1. **Backend-Start (Phase 9):**
+   - `main.py` startet ohne Datei (non-fatal)
+   - Wartet auf Upload oder `LAYER_DATA_FILE` Env-Variable
+   - `/status` returniert `{loaded: false}` initial
+
+2. **Frontend-Start:**
+   - Homepage (`page.tsx`) prüft `useDatasetStatus()` → zeigt Upload-Zone falls nicht geladen
+   - `useGrenzConfig()` ruft `/meta` ab
+   - Falls kein Fehler: cacht `ModelBounds`, rendered Feature-Karten
+   - Falls Fehler (z.B. 503): zeigt Error im config.error
+
+3. **Datei-Upload:**
+   - User: Datei in Upload-Zone laden (Drag & Drop oder Datei-Picker)
+   - Frontend: `POST /upload` mit Datei
+   - Backend: `lese_daten()` parst, ersetzt globalen State
+   - Frontend: `invalidateGrenzConfig()` + `refetch()` → neuer `/meta` Call
+   - Frontend: Redirect zu `/explorer`
+
+4. **Benutzer-Input:**
+   - Komponenten verwenden `ModelBounds` für dynamische UI (Farben, Achsenbereiche, Listen)
+   - API-Call: Frontend sendet Parameter → Backend berechnet mit `config`
+
+5. **Explorer (Phase 9):**
+   - Summary-Bar zeigt: Messpunkt-Zähler, Schichten-Zähler, z-Bereich
+   - Text-Suchfeld filtert live nach Schicht, x, y, z
+   - Tabelle mit farbigen Zeilen-Rändern (eine Farbe pro Schicht)
 
 ## Dynamik-Merkmale
 
@@ -123,30 +154,38 @@ Die folgende Tabelle zeigt, was **nicht mehr hardcodiert** ist:
 | Farben | Hardcoded in `LAYER_COLORS` | Dynamisch per HSL-Farbkreis + Fallback |
 | Schichtzuordnung | Grenzen-Paare hardcodiert | Automatisch aus `schicht_grenzen` |
 
-## Verwendung einer anderen Datei
+## Datenwechsel (Phase 9)
 
-### Neu: Runtime-Upload (empfohlen!)
+### Methode 1: Homepage Upload-Zone (empfohlen!)
 
-Die UI bietet einen "Dataset" Button in der Navigation:
+Beim ersten Start oder jederzeit über die Homepage:
 
-1. Klick auf "Dataset"
-2. Datei hochladen (Drag & Drop oder Dateiauswahl)
+1. Öffne die Homepage (`http://localhost:3000`)
+2. Ziehe eine `.txt` Datei in die Upload-Zone oder klick "Datei auswählen"
 3. Fertig — kein Neustart nötig
 
 Backend parst automatisch mit `lese_daten()` und ersetzt den globalen State.
 
-Siehe [DATASET-SWITCHER.md](DATASET-SWITCHER.md) für technische Details.
+### Methode 2: Navigation Dataset-Button
 
-### Alt: ENV-Variable + Restart
+Jederzeit über Navigation oben rechts:
 
-Um eine andere Datenquelle zu nutzen:
+1. Klick auf "Dataset" Button (orange wenn keine Datei, grün wenn geladen)
+2. Panel öffnet sich
+3. Datei hochladen
+4. Alle Seiten aktualisieren sich automatisch
+
+### Methode 3: ENV-Variable bei Backend-Start
+
+Um eine andere Datenquelle beim Startup zu laden:
 
 ```bash
-# Terminal
 export LAYER_DATA_FILE=/pfad/zur/andere_daten.txt
 python main.py
 ```
 
 Die neue Datei wird automatisch geparst — keine Code-Änderungen nötig.
 
-**Nachteil:** Backend muss neu gestartet werden.
+**Vorteil:** Backend startet bereits mit Daten geladen.
+
+Siehe [DATASET-SWITCHER.md](DATASET-SWITCHER.md) für weitere technische Details.

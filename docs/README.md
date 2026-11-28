@@ -97,21 +97,28 @@ GET /meta → { x_min, x_max, ..., grenzen, schichten, farben }
 
 ```
 1. Startup
-   ├─ Backend: lese_daten("layer boundaries.txt") → (data, GridConfig)
-   └─ Frontend: useGrenzConfig() → GET /meta → (ModelBounds)
+   ├─ Backend: startet ohne Daten (non-fatal)
+   └─ Frontend: Homepage ohne Datei → zwei-Zustand Design
 
-2. Benutzer-Input
-   ├─ Benutzer: gibt Koordinaten ein
+2. Benutzer-Upload
+   ├─ Benutzer: Datei hochladen (Drag & Drop oder Datei-Picker)
+   ├─ Frontend: POST /upload
+   ├─ Backend: lese_daten() + GridConfig aktualisieren
+   ├─ Frontend: invalidateGrenzConfig() → GET /meta
+   └─ Frontend: Redirect zu /explorer
+
+3. Benutzer-Input
+   ├─ Benutzer: gibt Koordinaten ein (auf /check-layer oder /explorer)
    ├─ Frontend: benutzt ModelBounds für UI-Validierung
    └─ Frontend: sendet an Backend
 
-3. Backend-Berechnung
+4. Backend-Berechnung
    ├─ Backend: empfängt Koordinaten
    ├─ Backend: nutzt data + GridConfig
    ├─ Backend: interpoliert / prüft Schicht
    └─ Backend: sendet Ergebnis
 
-4. Frontend-Anzeige
+5. Frontend-Anzeige
    ├─ Frontend: erhält Ergebnis
    ├─ Frontend: benutzt ModelBounds für Farben/Formatierung
    └─ Frontend: zeigt an
@@ -209,7 +216,18 @@ Fragen zur Dokumentation?
 
 ## Versionshistorie
 
-- **Phase 8+** (aktuell) — Datensatz-Switcher
+- **Phase 9** (aktuell) — Homepage-Redesign
+  - Zwei-Zustand Homepage Design: "Datei fehlt" vs "Datei geladen"
+  - Prominente Upload-Zone mit Drag & Drop beim ersten Start
+  - Redirect zu /explorer nach erfolgreichem Upload
+  - localStorage merkt sich zuletzt geladene Datei
+  - Explorer Summary-Bar: Messpunkt-Zähler, Schichten-Zähler, z-Bereich
+  - Text-Suchfeld im Explorer (nach Schicht, x, y, z)
+  - Farbige linke Ränder in Datentabelle (pro Zeile)
+  - `useGrenzConfig()` Error-State Handling (non-blocking)
+  - DatasetBanner auf Homepage suppressed
+
+- **Phase 8+** — Datensatz-Switcher
   - `GET /status` — Dateiladestate
   - `POST /upload` — Datei hochladen + wechseln
   - UI-Komponenten: DatasetPicker, DatasetBanner, Navigation-Button
@@ -232,5 +250,5 @@ Fragen zur Dokumentation?
 
 ---
 
-**Dokumentation Version**: Phase 8+ (Datensatz-Switcher)  
+**Dokumentation Version**: Phase 9 (Homepage-Redesign)  
 **Zuletzt aktualisiert**: 2026-11-28
