@@ -131,6 +131,16 @@ def status():
 _MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 
 
+@app.post("/reset", response_model=StatusResponse)
+def reset():
+    """Löscht die aktiven Schichtdaten und setzt den Server in den leeren Zustand zurück."""
+    global _layer_data, _grid_config, _loaded_filename
+    _layer_data = {}
+    _grid_config = None
+    _loaded_filename = None
+    return StatusResponse(loaded=False, filename=None)
+
+
 @app.post("/upload", response_model=StatusResponse)
 async def upload(file: UploadFile = File(...)):
     """Lädt eine neue Schichtdaten-Datei hoch und ersetzt die aktiven Daten."""

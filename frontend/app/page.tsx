@@ -2,34 +2,23 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useDatasetStatus } from "@/lib/useDatasetStatus";
-import { useGrenzConfig, invalidateGrenzConfig } from "@/lib/useGrenzConfig";
-import { resolveColor } from "@/components/grenzeColors";
-import { API_BASE } from "@/lib/api/index";
+import { invalidateGrenzConfig } from "@/lib/useGrenzConfig";
+import { API_BASE, resetDataset } from "@/lib/api/index";
 
-const featureCards = [
-  { href: "/check-layer", icon: "🔍", title: "CheckLayer", description: "Bestimme die Bodenschicht an einem beliebigen (x, y, z)-Punkt mit interpolierten Schichtgrenzen." },
-  { href: "/explorer", icon: "📊", title: "Messpunkte", description: "Durchsuche und filtere alle Messpunkte. Suche nach Schicht, Koordinaten oder z-Bereich." },
-  { href: "/querschnitt", icon: "📐", title: "Querschnitt", description: "Visualisiere die Schichthöhen für einen vertikalen Querschnitt bei einem gegebenen x-Wert." },
-  { href: "/visualisierung", icon: "🗺️", title: "3D-Visualisierung", description: "Interaktive 3D-Darstellung der Schichtoberflächen als Höhenraster." },
-];
-
-function IntroText({ centered, lastMargin }: { centered: boolean; lastMargin: string }) {
-  const align = centered ? " text-center" : "";
+function IntroText() {
   return (
     <>
-      <h1 className={`text-3xl font-bold text-gray-900 mb-3${align}`}>
+      <h1 className="text-3xl font-bold text-gray-900 mb-3 text-center">
         Bodenschicht-Analyse für TBM-Simulation
       </h1>
-      <p className={`text-gray-600 mb-2 text-base leading-relaxed${align}`}>
+      <p className="text-gray-600 mb-2 text-base leading-relaxed text-center">
         Ein <strong>Gauß-Punkt</strong> ist ein diskreter Messpunkt aus einer Finite-Elemente-Simulation,
         der die lokalen Bodeneigenschaften an einer bestimmten (x, y, z)-Koordinate repräsentiert.
       </p>
-      <p className={`text-gray-600 ${lastMargin} text-base leading-relaxed${align}`}>
-        Diese Anwendung analysiert interpolierte Schichtgrenzen aus Gauß-Punkt-Messdaten,
-        ermöglicht die Schichtbestimmung für beliebige Koordinaten und stellt die
-        Bodenschichten interaktiv in 2D und 3D dar.
+      <p className="text-gray-600 mb-10 text-base leading-relaxed text-center">
+        Lade eine Messdatei um die Schichtgrenzen zu analysieren, Bodenschichten zu bestimmen
+        und die Daten interaktiv in 2D und 3D darzustellen.
       </p>
     </>
   );
@@ -48,7 +37,7 @@ type UploadError =
   | { kind: "size" }
   | { kind: "network" };
 
-function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
+function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => void; onError?: () => void }) {
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadError, setUploadError] = useState<UploadError | null>(null);
@@ -68,19 +57,22 @@ function UploadZone({ onLoaded }: { onLoaded: (filename: string) => void }) {
     form.append("file", file);
     try {
       const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: form });
-      if (res.status === 413) { setUploadError({ kind: "size" }); return; }
+      if (res.status === 413) { setUploadError({ kind: "size" }); onError?.(); return; }
       if (res.status === 422) {
         const err = await res.json().catch(() => ({ detail: "" }));
         setUploadError({ kind: "parse", detail: (err as { detail?: string }).detail ?? "" });
+        onError?.();
         return;
       }
       if (!res.ok) {
         setUploadError({ kind: "network" });
+        onError?.();
         return;
       }
       onLoaded(file.name);
     } catch {
       setUploadError({ kind: "network" });
+      onError?.();
     } finally {
       setLoading(false);
     }
@@ -259,7 +251,12 @@ function ErrorContent({ error }: { error: UploadError }) {
 export default function HomePage() {
   const router = useRouter();
   const { loaded, filename, refetch } = useDatasetStatus();
-  const { config, error } = useGrenzConfig();
+
+  async function handleError() {
+    try { await resetDataset(); } catch { /* ignore if backend unreachable */ }
+    invalidateGrenzConfig();
+    refetch();
+  }
 
   function handleLoaded(_uploadedFilename: string) {
     refetch();
@@ -267,80 +264,18 @@ export default function HomePage() {
     router.push("/explorer");
   }
 
-  if (!loaded) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-8 bg-gray-50">
-        <div className="max-w-2xl w-full">
-          <IntroText centered lastMargin="mb-10" />
-          <UploadZone onLoaded={handleLoaded} />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="p-8 max-w-4xl mx-auto">
-      <IntroText centered={false} lastMargin="mb-6" />
-
-      {filename && (
-        <div className="mb-8 flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-2 w-fit">
-          <span className="text-green-600 text-sm" aria-hidden="true">✓</span>
-          <span className="text-sm text-green-800 font-mono">{filename}</span>
-          <span className="text-xs text-green-600 ml-1">geladen</span>
-        </div>
-      )}
-
-      <h2 className="text-xl font-semibold text-gray-800 mb-4">Funktionen</h2>
-      <div className="grid grid-cols-2 gap-4 mb-10">
-        {featureCards.map(({ href, icon, title, description }) => (
-          <Link
-            key={href}
-            href={href}
-            className="block p-5 bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-md hover:border-blue-400 transition-all"
-          >
-            <div className="text-2xl mb-2" aria-hidden="true">{icon}</div>
-            <h3 className="text-base font-semibold text-gray-900 mb-1">{title}</h3>
-            <p className="text-sm text-gray-500 leading-relaxed">{description}</p>
-          </Link>
-        ))}
-      </div>
-
-      <h2 className="text-xl font-semibold text-gray-800 mb-4">Bodenschichten</h2>
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-gray-50 border-b border-gray-200">
-            <tr>
-              <th scope="col" className="text-left px-4 py-3 text-gray-600 font-medium">Farbe</th>
-              <th scope="col" className="text-left px-4 py-3 text-gray-600 font-medium">Kürzel</th>
-              <th scope="col" className="text-left px-4 py-3 text-gray-600 font-medium">Tiefenbereich</th>
-            </tr>
-          </thead>
-          <tbody>
-            {config ? (
-              config.schichten.map((schicht, idx) => (
-                <tr key={schicht} className="border-b border-gray-100 last:border-0">
-                  <td className="px-4 py-3">
-                    <span
-                      className="inline-block w-5 h-5 rounded"
-                      style={{ backgroundColor: config.farben[schicht] ?? resolveColor(schicht) }}
-                      aria-hidden="true"
-                    />
-                  </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-gray-800">{schicht}</td>
-                  <td className="px-4 py-3 text-gray-500 font-mono text-xs">
-                    {config.grenzen[idx]} → {schicht}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td colSpan={3} className="px-4 py-8 text-center text-gray-400 text-sm">
-                  {error ? `Schichtinformationen nicht verfügbar: ${error}` : "Lade Schichtinformationen…"}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+    <div className="min-h-screen flex flex-col items-center justify-center p-8 bg-gray-50">
+      <div className="max-w-2xl w-full">
+        <IntroText />
+        {loaded && filename && (
+          <div className="mb-6 flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-2 w-fit mx-auto">
+            <span className="text-green-600 text-sm" aria-hidden="true">✓</span>
+            <span className="text-sm text-green-800 font-mono">{filename}</span>
+            <span className="text-xs text-green-600 ml-1">geladen — ersetze mit neuer Datei</span>
+          </div>
+        )}
+        <UploadZone onLoaded={handleLoaded} onError={handleError} />
       </div>
     </div>
   );

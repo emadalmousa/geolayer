@@ -83,3 +83,7 @@ export async function getSchichten(): Promise<SchichtenResponse> {
   if (!res.ok) throw new Error("Fehler bei /schichten");
   return res.json();
 }
+
+export async function resetDataset(): Promise<void> {
+  await fetch(`${API_BASE}/reset`, { method: "POST" });
+}
