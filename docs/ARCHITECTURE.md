@@ -38,6 +38,8 @@ class GridConfig:
 
 Lädt die Schichtdaten beim Start und stellt REST-Endpoints zur Verfügung:
 
+- **`GET /status`** — Datenladestate (neu!)
+- **`POST /upload`** — Datei hochladen + wechseln (neu!)
 - `POST /check-layer` — Schicht für Gauß-Punkt bestimmen
 - `GET /profil?x=...&y=...` — Bodenprofil an Koordinate
 - `GET /querschnitt?x=...` — Vertikaler Querschnitt
@@ -48,6 +50,11 @@ Lädt die Schichtdaten beim Start und stellt REST-Endpoints zur Verfügung:
 
 ENV-Variable: `LAYER_DATA_FILE` (Standard: `../layer boundaries.txt`)
 
+**Datensatz-Switcher (neu!):**
+- Startup ist jetzt non-fatal (Backend lädt weiter auch ohne Default-Datei)
+- Datei kann zur Laufzeit mit `POST /upload` gewechselt werden (50 MB limit)
+- Globale State wird atomar ersetzt (`_layer_data`, `_grid_config`, `_loaded_filename`)
+
 ## Frontend (`/home/emad-almousa/src/uni/geolayer/frontend/`)
 
 ### Types und API (`lib/`)
@@ -55,6 +62,7 @@ ENV-Variable: `LAYER_DATA_FILE` (Standard: `../layer boundaries.txt`)
 - **`types.ts`** — TypeScript-Interfaces für alle API-Responses
 - **`api.ts`** — Fetch-Wrapper für alle Backend-Endpoints
 - **`useGrenzConfig.ts`** — React Hook mit Singleton-Cache für `/meta`
+- **`useDatasetStatus.ts`** — React Hook mit pub/sub für Dataset-State (neu!)
 
 ### Komponenten (`components/`)
 
@@ -64,6 +72,8 @@ Alle Komponenten nehmen `config: ModelBounds` als Prop und sind daher vollständ
 - `CrossSection` — Querschnitt-Visualisierung
 - `DataTable` — Tabelle mit Messdaten
 - `Navigation` — Seiten-Navigation
+- **`DatasetPicker.tsx`** — Drag & Drop + File Picker für Upload (neu!)
+- **`DatasetBanner.tsx`** — Warn-Banner wenn keine Datei geladen (neu!)
 
 ### Seiten (`app/`)
 
@@ -115,6 +125,20 @@ Die folgende Tabelle zeigt, was **nicht mehr hardcodiert** ist:
 
 ## Verwendung einer anderen Datei
 
+### Neu: Runtime-Upload (empfohlen!)
+
+Die UI bietet einen "Dataset" Button in der Navigation:
+
+1. Klick auf "Dataset"
+2. Datei hochladen (Drag & Drop oder Dateiauswahl)
+3. Fertig — kein Neustart nötig
+
+Backend parst automatisch mit `lese_daten()` und ersetzt den globalen State.
+
+Siehe [DATASET-SWITCHER.md](DATASET-SWITCHER.md) für technische Details.
+
+### Alt: ENV-Variable + Restart
+
 Um eine andere Datenquelle zu nutzen:
 
 ```bash
@@ -124,3 +148,5 @@ python main.py
 ```
 
 Die neue Datei wird automatisch geparst — keine Code-Änderungen nötig.
+
+**Nachteil:** Backend muss neu gestartet werden.

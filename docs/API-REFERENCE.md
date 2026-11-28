@@ -9,6 +9,8 @@ Schnelle Referenz für alle Backend-Endpoints (FastAPI).
 | Methode | Endpoint | Beschreibung |
 |---------|----------|-------------|
 | `GET` | `/` | API-Status |
+| `GET` | `/status` | Datenladestate (neu!) |
+| `POST` | `/upload` | Datei hochladen (neu!) |
 | `GET` | `/meta` | Modellmetadaten (dynamisch) |
 | `POST` | `/check-layer` | Schicht für Gauß-Punkt |
 | `GET` | `/profil` | Bodenprofil an Koordinate |
@@ -33,6 +35,95 @@ Betriebsstatus.
 
 ### HTTP-Codes
 - `200` — OK
+
+---
+
+## GET /status
+
+**Aktuelle Datenladestate — welche Datei ist aktiv?**
+
+Gibt an, ob Schichtdaten geladen sind und welche Datei gerade benutzt wird. Nützlich für die UI, um einen "Dataset" Button anzuzeigen.
+
+### Query-Parameter
+Keine.
+
+### Response
+```json
+{
+  "loaded": true,
+  "filename": "layer boundaries.txt"
+}
+```
+
+Wenn noch keine Datei geladen ist:
+```json
+{
+  "loaded": false,
+  "filename": null
+}
+```
+
+### HTTP-Codes
+- `200` — OK
+
+### Anmerkungen
+- `loaded: true` bedeutet, dass `/meta` und andere Endpoints funktionieren
+- `loaded: false` bedeutet, dass Sie eine Datei mit `/upload` hochladen müssen
+- `filename` ist der Originalname der hochgeladenen Datei
+
+---
+
+## POST /upload
+
+**Neue Schichtdaten-Datei hochladen und aktivieren.**
+
+Ermöglicht es, zur Laufzeit eine neue `.txt` Layer-Datei hochzuladen, die alte Datei wird ersetzt und alle Endpoints nutzen sofort die neuen Daten.
+
+### Request (multipart/form-data)
+- **Field-Name:** `file`
+- **Value:** Binärdaten der `.txt` Datei
+
+### cURL-Beispiel
+```bash
+curl -X POST http://localhost:8000/upload \
+  -F "file=@meine_daten.txt"
+```
+
+### Response
+```json
+{
+  "loaded": true,
+  "filename": "meine_daten.txt"
+}
+```
+
+### HTTP-Codes
+- `200` — OK, Datei erfolgreich geladen
+- `413` — Payload Too Large (Datei > 50 MB)
+- `422` — Unprocessable Entity (Parsing-Fehler oder ungültiges Format)
+
+### Fehler-Beispiele
+
+**Datei zu groß:**
+```json
+{
+  "detail": "Datei zu groß (max. 50 MB)"
+}
+```
+
+**Ungültiges Format:**
+```json
+{
+  "detail": "Fehler beim Lesen der Datei: [Parsing-Fehler-Beschreibung]"
+}
+```
+
+### Anmerkungen
+- Max. Dateigröße: 50 MB
+- Dateiformat muss identisch zu `layer boundaries.txt` sein (siehe [DATA-FORMAT.md](DATA-FORMAT.md))
+- Nach erfolgreichem Upload werden alle in-memory Daten aktualisiert
+- `GET /status` spiegelt sofort die neue Datei
+- `/meta` und alle anderen Endpoints nutzen sofort die neuen Daten
 
 ---
 
@@ -517,7 +608,10 @@ profil.grenzen.forEach(g => {
 ## Versionshistorie
 
 - **Phase 8** (aktuell)
-  - `/meta` Endpoint neu
+  - **Datensatz-Switcher neu:**
+    - `GET /status` — Aktuelle Dateiladestate
+    - `POST /upload` — Datei hochladen + wechseln
+  - `/meta` Endpoint (Phase 8)
   - `GridConfig` als Basis für Dynamik
   - Beliebige Grenzen/Gitter unterstützt
 
@@ -526,5 +620,5 @@ profil.grenzen.forEach(g => {
 
 ---
 
-**Dokumentation Version**: Phase 8  
-**Zuletzt aktualisiert**: 2026-11-20
+**Dokumentation Version**: Phase 8 + Datensatz-Switcher  
+**Zuletzt aktualisiert**: 2026-11-28

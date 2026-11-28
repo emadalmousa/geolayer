@@ -68,6 +68,29 @@ Standard-Datei: `/home/emad-almousa/src/uni/geolayer/layer boundaries.txt` (6 Gr
 
 ## Verwendung der App
 
+### 0. Dataset auswählen (Neu!)
+
+Die App starten Sie immer mit einer aktiven Datei (Standard: `layer boundaries.txt`). Sie können jederzeit eine andere Datei hochladen:
+
+**UI-Ort:** Navigation oben rechts — Button "Dataset" (orange wenn keine Datei geladen)
+
+**Datei wechseln:**
+1. Klick auf "Dataset" in der Navigation
+2. Panel öffnet sich mit Dateiauswahl
+3. Entweder:
+   - **Datei ziehen & ablegen** (Drag & Drop)
+   - **Klick auf "Datei wählen"** und durchsuchen
+4. Datei wird validiert (muss `.txt` sein)
+5. Bei erfolgreichem Upload:
+   - Alle Daten aktualisieren sich automatisch
+   - Banner verschwindet (wenn Datei aktiv)
+   - Alle Formulare werden mit neuen Bereichen (x_min, y_min, z_min, etc.) aktualisiert
+
+**Info:** Sie können auch ohne geladen Datei starten (wenn `layer boundaries.txt` fehlt). In diesem Fall:
+- Backend zeigt eine Warnung (aber kein Fehler)
+- UI zeigt ein oranges "Dataset" Banner
+- Sie MÜSSEN eine Datei hochladen, bevor Sie die App nutzen können
+
 ### 1. Startseite
 
 Wählen Sie die gewünschte Funktion aus den Navigations-Schaltflächen.
@@ -308,11 +331,37 @@ GET /meta
 
 ## Verschiedene Datenquellen laden
 
-### 1. Neue Datei vorbereiten
+### Option 1: Runtime-Upload (Empfohlen!)
 
-Erstellen Sie `meine_daten.txt` mit gleichem Format wie `layer boundaries.txt`.
+Dies ist jetzt die Standardmethode. Sie können Dateien zur Laufzeit hochladen, ohne den Server neu zu starten:
 
-### 2. Backend starten mit ENV-Variable
+**UI-Methode:**
+1. Öffnen Sie die App auf `http://localhost:3000`
+2. Klick auf "Dataset" in der Navigation oben rechts
+3. Laden Sie eine neue `.txt` Datei hoch (Drag & Drop oder Dateiauswahl)
+4. Alle Daten aktualisieren sich sofort
+
+**API-Methode (cURL):**
+```bash
+curl -X POST http://localhost:8000/upload \
+  -F "file=@meine_daten.txt"
+```
+
+**Python-Methode:**
+```python
+import requests
+
+with open("meine_daten.txt", "rb") as f:
+    response = requests.post(
+        "http://localhost:8000/upload",
+        files={"file": f}
+    )
+    print(response.json())  # {"loaded": true, "filename": "meine_daten.txt"}
+```
+
+### Option 2: Backend starten mit ENV-Variable
+
+Wenn Sie die App initialisieren möchten mit einer andere Datei (beim Start):
 
 ```bash
 export LAYER_DATA_FILE=/pfad/zur/meine_daten.txt
@@ -320,15 +369,31 @@ cd backend
 python main.py
 ```
 
-### 3. Frontend nutzt automatisch neue Datei
+Dann:
 
-Da alle Metadaten vom `/meta` Endpoint kommen, passt sich die UI automatisch an.
+```bash
+cd frontend
+npm run dev
+```
+
+Die UI passt sich automatisch an (via `/meta` Endpoint).
+
+### Option 3: Default-Datei ersetzen
+
+Ersetzen Sie `/home/emad-almousa/src/uni/geolayer/layer boundaries.txt` mit Ihrer Datei, dann starten Sie einfach `python main.py`.
 
 ## Fehlerbehandlung
 
+### Dataset-Banner ist sichtbar (Orange/Amber)
+
+Das bedeutet, dass keine Datei aktiv ist. Wählen Sie im Navigation-Button "Dataset" eine Datei aus und laden Sie sie hoch. Oder prüfen Sie:
+
+1. Backend läuft? (`http://localhost:8000/status` sollte `{"loaded": false}` zurückgeben)
+2. Ist `layer boundaries.txt` vorhanden? (Falls nicht, müssen Sie eine Datei hochladen)
+
 ### "Schichtdaten noch nicht geladen" (HTTP 503)
 
-Der Backend braucht länger zum Laden. Warten Sie kurz und versuchen Sie es nochmal.
+Der Backend braucht länger zum Laden oder hat noch keine Datei. Warten Sie kurz und versuchen Sie es nochmal. Oder laden Sie eine Datei über den "Dataset" Button hoch.
 
 ### "Gauß-Punkt liegt außerhalb des Modells"
 
@@ -378,5 +443,20 @@ Falls unbekannte Grenzen per HSL-Farbkreis färbig werden: erweitern Sie `KNOWN_
 - Frontend: Next.js 15+, TypeScript, React
 - Database: keine — alles lädt sich beim Start in RAM
 - Daten-Struktur: Grid-basiert, dynamisch erkannt aus Datei
+- **Datensatz-Switcher:** Runtime-Upload via `POST /upload`, pub/sub Pattern via `useDatasetStatus()` Hook
+
+### Datensatz-Switcher-Architektur
+
+**Backend:**
+- `GET /status` — gibt an ob Daten geladen sind
+- `POST /upload` — akzeptiert `.txt` Datei, parst mit `lese_daten()`, ersetzt in-memory Daten
+- Startup ist non-fatal (Warnung wenn default-Datei fehlt, startet aber)
+
+**Frontend:**
+- `lib/useDatasetStatus.ts` — Singleton Hook mit pub/sub; pollst `/status` beim Mount; `refetch()` invalidiert Cache
+- `components/DatasetPicker.tsx` — Drag & Drop + Dateiauswahl; validiert `.txt` Extension
+- `components/DatasetBanner.tsx` — Warn-Banner wenn keine Datei geladen
+- `components/Navigation.tsx` — Dataset-Button mit Filename; orange wenn keine Datei
+- `app/layout.tsx` — DatasetBanner über Seiteninhalten
 
 Siehe auch: `ARCHITECTURE.md` und `DYNAMIC-SYSTEM.md` für technische Details.

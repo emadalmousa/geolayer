@@ -8,7 +8,8 @@ Sind Sie neu im Projekt? Beginnen Sie hier:
 
 1. **[USER-GUIDE.md](USER-GUIDE.md)** — Wie man die App benutzt
 2. **[ARCHITECTURE.md](ARCHITECTURE.md)** — Wie das System aufgebaut ist
-3. **[DYNAMIC-SYSTEM.md](DYNAMIC-SYSTEM.md)** — Wie das dynamische System funktioniert
+3. **[DATASET-SWITCHER.md](DATASET-SWITCHER.md)** — Datei-Upload zur Laufzeit (neu!)
+4. **[DYNAMIC-SYSTEM.md](DYNAMIC-SYSTEM.md)** — Wie das dynamische System funktioniert
 
 ## Für verschiedene Rollen
 
@@ -38,6 +39,7 @@ Sind Sie neu im Projekt? Beginnen Sie hier:
 | **USER-GUIDE.md** | Alle | Installation, Bedienung, API-Referenz, Troubleshooting |
 | **ARCHITECTURE.md** | Entwickler | Architektur, Datenflusss, Komponenten-Übersicht |
 | **DYNAMIC-SYSTEM.md** | Entwickler | Umstellung zu dynamischem System, Migration Guide |
+| **DATASET-SWITCHER.md** | Entwickler/PowerUser | Dataset-Upload zur Laufzeit, pub/sub Hook, UI-Komponenten |
 
 ### Phasen-Dokumentation
 
@@ -133,12 +135,18 @@ Siehe [DYNAMIC-SYSTEM.md](DYNAMIC-SYSTEM.md) für Details.
 
 ### Wie lade ich eine andere Datei?
 
+**Neu (empfohlen):** Nutzen Sie die UI!
+1. Klick auf "Dataset" in der Navigation
+2. Datei hochladen (Drag & Drop oder Dateiauswahl)
+3. Fertig — kein Neustart nötig
+
+**Alt:** ENV-Variable (braucht Neustart)
 ```bash
 export LAYER_DATA_FILE=/pfad/zur/daten.txt
 python main.py
 ```
 
-Die UI passt sich automatisch an.
+Siehe [DATASET-SWITCHER.md](DATASET-SWITCHER.md) für Details.
 
 ### Wie funktioniert das `useGrenzConfig()` Hook?
 
@@ -201,7 +209,14 @@ Fragen zur Dokumentation?
 
 ## Versionshistorie
 
-- **Phase 8** (aktuell) — Dynamisches Schichtsystem
+- **Phase 8+** (aktuell) — Datensatz-Switcher
+  - `GET /status` — Dateiladestate
+  - `POST /upload` — Datei hochladen + wechseln
+  - UI-Komponenten: DatasetPicker, DatasetBanner, Navigation-Button
+  - `useDatasetStatus()` Hook mit pub/sub
+  - Non-fatal Startup (Backend startet auch ohne Default-Datei)
+
+- **Phase 8** — Dynamisches Schichtsystem
   - `GridConfig` Dataclass
   - `/meta` Endpoint
   - `useGrenzConfig()` Hook
@@ -217,5 +232,5 @@ Fragen zur Dokumentation?
 
 ---
 
-**Dokumentation Version**: Phase 8 (Dynamisches System)  
-**Zuletzt aktualisiert**: 2026-11-20
+**Dokumentation Version**: Phase 8+ (Datensatz-Switcher)  
+**Zuletzt aktualisiert**: 2026-11-28

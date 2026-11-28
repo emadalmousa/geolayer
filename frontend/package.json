@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run"
+    "test": "cross-env VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run"
   },
   "dependencies": {
     "@types/react-plotly.js": "^2.6.4",
@@ -27,6 +27,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.0",
+    "cross-env": "^7.0.3",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4",
     "typescript": "^5",
