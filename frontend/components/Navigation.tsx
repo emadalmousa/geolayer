@@ -11,7 +11,7 @@ import { DatasetPicker } from "@/components/DatasetPicker";
 const navLinks = [
   { href: "/", label: "Startseite" },
   { href: "/check-layer", label: "CheckLayer" },
-  { href: "/explorer", label: "Explorer" },
+  { href: "/explorer", label: "Messpunkte" },
   { href: "/querschnitt", label: "Querschnitt" },
   { href: "/visualisierung", label: "Visualisierung" },
 ];

@@ -115,7 +115,7 @@ export default function ExplorerPage() {
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900 mb-1">Datentabelle</h1>
+      <h1 className="text-2xl font-bold text-gray-900 mb-1">Messpunkte</h1>
       <p className="text-gray-500 mb-6 text-sm">
         Alle Messpunkte der Schichtgrenzen — filtern, sortieren und exportieren.
       </p>
