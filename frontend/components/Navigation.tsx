@@ -50,19 +50,30 @@ export default function Navigation() {
       <ul className="flex flex-col gap-1 flex-1">
         {navLinks.map(({ href, label }) => {
           const isActive = pathname === href;
+          const isHome = href === "/";
+          const disabled = !loaded && !isHome;
           return (
             <li key={href}>
-              <Link
-                href={href}
-                aria-current={isActive ? "page" : undefined}
-                className={`block px-3 py-2 rounded text-sm transition-colors ${
-                  isActive
-                    ? "bg-blue-600 text-white font-semibold"
-                    : "text-gray-300 hover:bg-gray-700 hover:text-white"
-                }`}
-              >
-                {label}
-              </Link>
+              {disabled ? (
+                <span
+                  title="Erst eine gültige Datei hochladen"
+                  className="block px-3 py-2 rounded text-sm text-gray-600 cursor-not-allowed select-none"
+                >
+                  {label}
+                </span>
+              ) : (
+                <Link
+                  href={href}
+                  aria-current={isActive ? "page" : undefined}
+                  className={`block px-3 py-2 rounded text-sm transition-colors ${
+                    isActive
+                      ? "bg-blue-600 text-white font-semibold"
+                      : "text-gray-300 hover:bg-gray-700 hover:text-white"
+                  }`}
+                >
+                  {label}
+                </Link>
+              )}
             </li>
           );
         })}
