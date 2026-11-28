@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { Messpunkt } from "@/lib/types";
 import DataTable from "@/components/DataTable";
 import { useGrenzConfig } from "@/lib/useGrenzConfig";
+import { useDatasetStatus } from "@/lib/useDatasetStatus";
 import { getMesspunkte, API_BASE } from "@/lib/api";
 
 interface Filter {
@@ -31,7 +33,14 @@ async function fetchMesspunkte(
 
 
 export default function ExplorerPage() {
+  const router = useRouter();
+  const { loaded } = useDatasetStatus();
   const { config } = useGrenzConfig();
+
+  // Kein File geladen → zurück zur Startseite
+  useEffect(() => {
+    if (loaded === false) router.replace("/");
+  }, [loaded, router]);
 
   const xRange = useMemo(
     () => ({ min: config?.x_min ?? 0, max: config?.x_max ?? 200 }),
@@ -95,7 +104,12 @@ export default function ExplorerPage() {
   useEffect(() => {
     setDraft(defaultFilter);
     load(defaultFilter).then((punkte) => {
-      if (punkte) setTotal(punkte.length);
+      if (!punkte || punkte.length === 0) {
+        // Tabelle leer → kein gültiger Datensatz → zurück zur Startseite
+        router.replace("/");
+        return;
+      }
+      setTotal(punkte.length);
     });
   }, [defaultFilter]); // eslint-disable-line react-hooks/exhaustive-deps
 
