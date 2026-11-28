@@ -85,7 +85,7 @@ type UploadError =
   | { kind: "size" }
   | { kind: "network" };
 
-function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => void; onError?: () => void }) {
+function UploadZone({ onLoaded, onError, onRetry }: { onLoaded: (filename: string) => void; onError?: () => void; onRetry?: () => void }) {
   const [isDragging, setIsDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [uploadError, setUploadError] = useState<UploadError | null>(null);
@@ -135,11 +135,12 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
   }
 
   function openPicker() {
-    if (!loading) { setUploadError(null); inputRef.current?.click(); }
+    if (!loading) { setUploadError(null); onRetry?.(); inputRef.current?.click(); }
   }
 
   function clearErrorAndDrag() {
     setUploadError(null);
+    onRetry?.();
     dragCounterRef.current += 1;
     setIsDragging(true);
   }
@@ -415,14 +416,17 @@ function ErrorContent({ error }: { error: UploadError }) {
 export default function HomePage() {
   const router = useRouter();
   const { loaded, filename, refetch } = useDatasetStatus();
+  const [uploadHasError, setUploadHasError] = useState(false);
 
   async function handleError() {
+    setUploadHasError(true);
     try { await resetDataset(); } catch { /* ignore if backend unreachable */ }
     invalidateGrenzConfig();
     refetch();
   }
 
   function handleLoaded(_uploadedFilename: string) {
+    setUploadHasError(false);
     refetch();
     invalidateGrenzConfig();
     router.push("/explorer");
@@ -432,14 +436,14 @@ export default function HomePage() {
     <div className="min-h-screen flex flex-col items-center justify-center p-8 bg-gray-50">
       <div className="max-w-2xl w-full">
         <IntroText />
-        {loaded && filename && (
+        {loaded && filename && !uploadHasError && (
           <div className="mb-6 flex items-center gap-2 bg-green-50 border border-green-200 rounded-lg px-4 py-2 w-fit mx-auto">
             <span className="text-green-600 text-sm" aria-hidden="true">✓</span>
             <span className="text-sm text-green-800 font-mono">{filename}</span>
             <span className="text-xs text-green-600 ml-1">geladen — ersetze mit neuer Datei</span>
           </div>
         )}
-        <UploadZone onLoaded={handleLoaded} onError={handleError} />
+        <UploadZone onLoaded={handleLoaded} onError={handleError} onRetry={() => setUploadHasError(false)} />
       </div>
     </div>
   );
