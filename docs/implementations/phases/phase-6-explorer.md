@@ -18,9 +18,15 @@ x-Bereich und z-Bereich. CSV-Export.
 - Button "Als CSV exportieren"
 
 ### Tabelle (`DataTable.tsx`)
-Spalten: Grenze | x [m] | y [m] | z [m]
+Spalten (6 Spalten): Section | Grenze | x [m] | y [m] | z_abs [m] | z_rel [m]
+- **Section** — Messpunkte-Gruppen-ID (Spalte 1 aus Eingabedatei)
+- **Grenze** — Schichtgrenzname
+- **x [m]** — x-Koordinate
+- **y [m]** — y-Koordinate
+- **z_abs [m]** — Absolute Höhe (verwendet für z-Filter und Sortierung)
+- **z_rel [m]** — Relative Höhe
 - Sortierbar nach jeder Spalte (Pfeil-Icon, auf-/absteigend)
-- Farbiger Punkt in Spalte "Grenze" entsprechend Schichtfarbe
+- Farbiger linker Rand in jeder Zeile entsprechend Schichtfarbe (Grenze)
 - Pagination: 20 Zeilen pro Seite, Seiten-Navigation unten
 - Zebra-Streifen für bessere Lesbarkeit
 

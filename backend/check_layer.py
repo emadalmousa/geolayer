@@ -28,6 +28,7 @@ _grid_config: "GridConfig | None" = None
 def lese_daten(filepath):
     """Liest Schichtdaten aus der Textdatei und erkennt Gitter und Grenzen automatisch."""
     raw_points: dict[str, dict[tuple[float, float], float]] = {}
+    raw_punkte: list[dict] = []  # vollständige Datenpunkte mit section und z_rel
     all_z: list[float] = []
 
     with open(filepath, "r") as f:
@@ -39,13 +40,16 @@ def lese_daten(filepath):
             if len(parts) < 6:
                 continue
             try:
-                x     = float(parts[1])
-                y     = float(parts[2])
-                z_abs = float(parts[3])
-                layer = parts[5]
+                section = parts[0]
+                x       = float(parts[1])
+                y       = float(parts[2])
+                z_abs   = float(parts[3])
+                z_rel   = float(parts[4])
+                layer   = parts[5]
             except (ValueError, IndexError):
                 continue
             raw_points.setdefault(layer, {})[(x, y)] = z_abs
+            raw_punkte.append({"grenze": layer, "section": section, "x": x, "y": y, "z_abs": z_abs, "z_rel": z_rel})
             all_z.append(z_abs)
 
     # x_vals und y_vals aus allen Datenpunkten ableiten
@@ -81,7 +85,7 @@ def lese_daten(filepath):
         z_min=min(all_z) if all_z else 0.0,
         z_max=max(all_z) if all_z else 0.0,
     )
-    return raw_points, config
+    return raw_points, raw_punkte, config
 
 
 def exportiere_sortiert(data, ausgabe_ordner):
@@ -296,7 +300,7 @@ def CheckLayer(x_GP, y_GP, z_GP, data=None, config=None):
     global _layer_data, _grid_config
     if data is None and config is None:
         if _layer_data is None:
-            _layer_data, _grid_config = lese_daten(_DATA_FILE)
+            _layer_data, _, _grid_config = lese_daten(_DATA_FILE)
         data = _layer_data
         config = _grid_config
 
@@ -350,7 +354,7 @@ def test_check_layer():
 
 
 if __name__ == "__main__":
-    data, config = lese_daten(_DATA_FILE)
+    data, _, config = lese_daten(_DATA_FILE)
 
     print("=== Datenvalidierung ===")
     validiere_daten(data, config)

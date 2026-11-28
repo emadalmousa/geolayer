@@ -237,13 +237,13 @@ function UploadZone({ onLoaded, onError }: { onLoaded: (filename: string) => voi
   );
 }
 
-const FORMAT_EXAMPLE = `# Jede Zeile: [id] [x] [y] [z] [col] [schicht]
+const FORMAT_EXAMPLE = `# section  x  y  z_abs  z_rel  layer
 # Leerzeilen und #-Kommentare werden ignoriert
-1  10.0  20.0  -5.30  0  F
-2  10.0  20.0  -8.10  0  AC2
-3  15.0  20.0  -5.10  0  F
-4  15.0  20.0  -7.95  0  AC2
-5  10.0  25.0  -5.45  0  F`;
+PL-1  10.0  20.0  -5.30  0.00  F
+PL-1  10.0  20.0  -8.10  2.80  AC2
+PL-2  15.0  20.0  -5.10  0.00  F
+PL-2  15.0  20.0  -7.95  2.85  AC2
+PL-3  10.0  25.0  -5.45  0.00  F`;
 
 const SEPARATOR_LABEL: Record<string, string> = {
   comma: "Komma-getrennt (CSV)",
@@ -376,7 +376,7 @@ function ErrorContent({ error }: { error: UploadError }) {
             {FORMAT_EXAMPLE}
           </pre>
           <div className="px-4 py-2 bg-amber-50 border-t border-amber-200 text-xs text-amber-600">
-            Mindestens 6 Spalten pro Zeile · Spalte 2–4: x, y, z · Spalte 6: Schichtname
+            6 Spalten: section · x · y · z_abs · z_rel · layer
           </div>
         </div>
         <span className="px-6 py-2 rounded-lg text-sm font-semibold bg-amber-600 text-white hover:bg-amber-700 transition-colors">
@@ -440,7 +440,7 @@ export default function HomePage() {
   function handleLoaded(_uploadedFilename: string) {
     refetch();
     invalidateGrenzConfig();
-    router.push("/explorer");
+    router.push("/messpunkte");
   }
 
   return (

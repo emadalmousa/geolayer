@@ -190,7 +190,7 @@ const visibleRows = useMemo(() => {
   if (!search.trim()) return rows;
   const term = search.trim().toLowerCase();
   return rows.filter((r) =>
-    [r.grenze, String(r.x), String(r.y), String(r.z)].some((v) =>
+    [r.grenze, String(r.x), String(r.y), String(r.z_abs), String(r.z_rel), r.section].some((v) =>
       v.toLowerCase().includes(term)
     )
   );
@@ -198,10 +198,12 @@ const visibleRows = useMemo(() => {
 ```
 
 **Suchfelder:**
-- Schicht-Name (z.B. "F", "AC2")
+- Grenze-Name (z.B. "F", "AC2")
 - x-Koordinate (z.B. "100")
 - y-Koordinate (z.B. "0")
-- z-Höhe (z.B. "-3")
+- z_abs-Höhe (z.B. "-3")
+- z_rel-Höhe (z.B. "0.5")
+- section (z.B. "PL-1")
 
 #### Farbige Zeilen-Ränder
 

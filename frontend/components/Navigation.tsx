@@ -10,7 +10,7 @@ import { DatasetPicker } from "@/components/DatasetPicker";
 
 const navLinks = [
   { href: "/", label: "Startseite" },
-  { href: "/explorer", label: "Messpunkte" },
+  { href: "/messpunkte", label: "Messpunkte" },
   { href: "/check-layer", label: "CheckLayer" },
 ];
 

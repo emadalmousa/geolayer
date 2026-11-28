@@ -8,12 +8,14 @@ export interface LayerResponse {
   message: string;
 }
 
-// Ein einzelner Messpunkt mit Schichtname und seinen Koordinaten
+// Ein einzelner Messpunkt mit Schichtname, Querschnitt und seinen Koordinaten
 export interface Messpunkt {
   grenze: string;
+  section: string;
   x: number;
   y: number;
-  z: number;
+  z_abs: number;
+  z_rel: number;
 }
 
 // Serverantwort mit der Gesamtzahl und der Liste aller Messpunkte

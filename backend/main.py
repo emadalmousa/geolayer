@@ -26,6 +26,7 @@ app.add_middleware(
 
 DATA_FILE = os.environ.get("LAYER_DATA_FILE")  # nur laden wenn explizit per Env gesetzt
 _layer_data: dict = {}
+_raw_punkte: list[dict] = []  # vollständige Datenpunkte mit section, z_abs, z_rel
 _grid_config: GridConfig | None = None
 _loaded_filename: str | None = None
 
@@ -33,11 +34,11 @@ _loaded_filename: str | None = None
 # Lädt beim Serverstart automatisch eine Datei, wenn die Umgebungsvariable gesetzt ist
 @app.on_event("startup")
 async def startup():
-    global _layer_data, _grid_config, _loaded_filename
+    global _layer_data, _raw_punkte, _grid_config, _loaded_filename
     import logging
     if DATA_FILE and os.path.exists(DATA_FILE):
         try:
-            _layer_data, _grid_config = lese_daten(DATA_FILE)
+            _layer_data, _raw_punkte, _grid_config = lese_daten(DATA_FILE)
             _loaded_filename = os.path.basename(DATA_FILE)
         except Exception as e:
             logging.error(f"Fehler beim Laden der Schichtdaten: {e}")
@@ -69,9 +70,11 @@ class LayerResponse(BaseModel):
 
 class MesspunktResponse(BaseModel):
     grenze: str
+    section: str
     x: float
     y: float
-    z: float
+    z_abs: float
+    z_rel: float
 
 
 class ModelBoundsResponse(BaseModel):
@@ -124,8 +127,9 @@ _MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 @app.post("/reset", response_model=StatusResponse)
 def reset():
     """Löscht die aktiven Schichtdaten und setzt den Server in den leeren Zustand zurück."""
-    global _layer_data, _grid_config, _loaded_filename
+    global _layer_data, _raw_punkte, _grid_config, _loaded_filename
     _layer_data = {}
+    _raw_punkte = []
     _grid_config = None
     _loaded_filename = None
     return StatusResponse(loaded=False, filename=None)
@@ -135,7 +139,7 @@ def reset():
 @app.post("/upload", response_model=StatusResponse)
 async def upload(file: UploadFile = File(...)):
     """Lädt eine neue Schichtdaten-Datei hoch und ersetzt die aktiven Daten."""
-    global _layer_data, _grid_config, _loaded_filename
+    global _layer_data, _raw_punkte, _grid_config, _loaded_filename
     content = await file.read(_MAX_UPLOAD_BYTES + 1)
     if len(content) > _MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="Datei zu groß (max. 50 MB)")
@@ -144,7 +148,7 @@ async def upload(file: UploadFile = File(...)):
         tmp.write(content)
         tmp_path = tmp.name
     try:
-        new_data, new_config = lese_daten(tmp_path)
+        new_data, new_punkte, new_config = lese_daten(tmp_path)
     except Exception as e:
         raise HTTPException(status_code=422, detail=f"Fehler beim Lesen der Datei: {e}")
     finally:
@@ -153,6 +157,7 @@ async def upload(file: UploadFile = File(...)):
         except OSError:
             pass
     _layer_data = new_data
+    _raw_punkte = new_punkte
     _grid_config = new_config
     _loaded_filename = file.filename or "unbekannt"
     return StatusResponse(loaded=True, filename=_loaded_filename)
@@ -190,22 +195,17 @@ def messpunkte(
     if grenze and grenze not in _grid_config.grenzen:
         raise HTTPException(status_code=422, detail=f"Unbekannte Grenze: {grenze}")
 
-    all_points = []
-    grenzen_to_use = [grenze] if grenze else _grid_config.grenzen
-    for g in grenzen_to_use:
-        if g not in _layer_data:
-            continue
-        for (xi, yi), zi in _layer_data[g].items():
-            all_points.append({"grenze": g, "x": xi, "y": yi, "z": zi})
+    # Aus der vollständigen Punktliste filtern (enthält section, z_abs, z_rel)
+    all_points = [p for p in _raw_punkte if not grenze or p["grenze"] == grenze]
 
     if x_min is not None:
         all_points = [p for p in all_points if p["x"] >= x_min]
     if x_max is not None:
         all_points = [p for p in all_points if p["x"] <= x_max]
     if z_min is not None:
-        all_points = [p for p in all_points if p["z"] >= z_min]
+        all_points = [p for p in all_points if p["z_abs"] >= z_min]
     if z_max is not None:
-        all_points = [p for p in all_points if p["z"] <= z_max]
+        all_points = [p for p in all_points if p["z_abs"] <= z_max]
 
     all_points.sort(key=lambda p: (p["grenze"], p["x"], p["y"]))
     return {"count": len(all_points), "punkte": all_points}

@@ -10,19 +10,23 @@ type SortDir = "asc" | "desc";
 const PAGE_SIZE = 20;
 
 const COLUMNS: { key: SortKey; label: string; numeric: boolean }[] = [
-  { key: "grenze", label: "Grenze", numeric: false },
-  { key: "x", label: "x [m]", numeric: true },
-  { key: "y", label: "y [m]", numeric: true },
-  { key: "z", label: "z [m]", numeric: true },
+  { key: "section", label: "Section",    numeric: false },
+  { key: "grenze",  label: "Grenze",     numeric: false },
+  { key: "x",       label: "x [m]",      numeric: true  },
+  { key: "y",       label: "y [m]",      numeric: true  },
+  { key: "z_abs",   label: "z_abs [m]",  numeric: true  },
+  { key: "z_rel",   label: "z_rel [m]",  numeric: true  },
 ];
 
 // Vergleicht zwei Messpunkte für die Sortierung, bei Grenzname nach geologischer Reihenfolge.
 function compare(a: Messpunkt, b: Messpunkt, key: SortKey, grenzen: string[]): number {
   if (key === "grenze") {
-    // Geological order is more meaningful than alphabetical.
     return grenzen.indexOf(a.grenze) - grenzen.indexOf(b.grenze);
   }
-  return a[key] - b[key];
+  if (key === "section") {
+    return a.section.localeCompare(b.section);
+  }
+  return (a[key] as number) - (b[key] as number);
 }
 
 // Zeigt die Messpunkte als sortierbare, paginierte Tabelle mit Farbmarkierung der Grenzen an.
@@ -107,17 +111,20 @@ export default function DataTable({
         <tbody>
           {pageRows.length === 0 ? (
             <tr>
-              <td colSpan={4} className="px-4 py-8 text-center text-gray-400">
+              <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
                 Keine Punkte für die aktuellen Filter.
               </td>
             </tr>
           ) : (
             pageRows.map((p) => (
               <tr
-                key={`${p.grenze}-${p.x}-${p.y}`}
+                key={`${p.grenze}-${p.section}-${p.x}-${p.y}`}
                 style={farben ? { borderLeft: `4px solid ${farben[p.grenze] ?? "#ccc"}` } : undefined}
                 className="border-b border-gray-100 last:border-0 even:bg-gray-50"
               >
+                <td className="px-4 py-2 font-mono text-gray-600 text-sm">
+                  {p.section}
+                </td>
                 <td className="px-4 py-2">
                   <span className="inline-flex items-center gap-2 font-mono font-semibold text-gray-800">
                     <span
@@ -135,7 +142,10 @@ export default function DataTable({
                   {p.y.toFixed(2)}
                 </td>
                 <td className="px-4 py-2 text-right font-mono text-gray-700">
-                  {p.z.toFixed(3)}
+                  {p.z_abs.toFixed(2)}
+                </td>
+                <td className="px-4 py-2 text-right font-mono text-gray-700">
+                  {p.z_rel.toFixed(2)}
                 </td>
               </tr>
             ))

@@ -365,8 +365,8 @@ GET /querschnitt?x=100
 - `grenze` (string, optional) — Grenzen-Name (z.B. "F")
 - `x_min` (float, optional) — Minimum x-Koordinate
 - `x_max` (float, optional) — Maximum x-Koordinate
-- `z_min` (float, optional) — Minimum z-Höhe
-- `z_max` (float, optional) — Maximum z-Höhe
+- `z_min` (float, optional) — Minimum z_abs-Höhe
+- `z_max` (float, optional) — Maximum z_abs-Höhe
 
 ### Request-Beispiele
 ```
@@ -383,25 +383,41 @@ GET /messpunkte?grenze=AC2&x_min=50&x_max=150
   "punkte": [
     {
       "grenze": "F",
+      "section": "PL-1",
       "x": 0,
       "y": -66,
-      "z": 4.1
+      "z_abs": 4.1,
+      "z_rel": -0.5
     },
     {
       "grenze": "F",
+      "section": "PL-1",
       "x": 0,
       "y": 0,
-      "z": 4.2
+      "z_abs": 4.2,
+      "z_rel": -0.4
     },
     {
       "grenze": "F",
+      "section": "PL-1",
       "x": 0,
       "y": 66,
-      "z": 4.4
+      "z_abs": 4.4,
+      "z_rel": -0.2
     }
   ]
 }
 ```
+
+### Response Felder
+
+Jeder Messpunkt enthält:
+- `grenze` — Name der Grenzfläche (z.B. "TOP", "F", "AC2")
+- `section` — Messpunkte-Gruppen-ID (z.B. "PL-1"), entspricht der ersten Spalte der Eingabedatei
+- `x` — x-Koordinate in Metern (m)
+- `y` — y-Koordinate in Metern (m)
+- `z_abs` — Absolute Höhe in Metern (m) — dient als Basis für z_min/z_max Filter
+- `z_rel` — Relative Höhe in Metern (m), typischerweise relativ zu TOP oder Oberfläche
 
 ### HTTP-Codes
 - `200` — OK

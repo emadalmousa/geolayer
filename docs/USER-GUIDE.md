@@ -154,22 +154,28 @@ Filtern, durchsuchen und exportieren Sie alle Messpunkte:
 **Summary-Bar (oben):**
 - **Messpunkt-Zähler:** Anzahl gefilterte Punkte
 - **Schichten-Zähler:** Anzahl unterschiedlicher Schichten
-- **z-Bereich:** Min/Max Höhenwerte der Tabelle
+- **z-Bereich:** Min/Max Werte von z_abs der Tabelle
 
 **Textsuche:**
-- Suchfeld durchsucht nach: Schicht, x-Koordinate, y-Koordinate, z-Höhe
+- Suchfeld durchsucht nach: Grenze, x-Koordinate, y-Koordinate, z_abs-Höhe, z_rel-Höhe, section
 - Echtzeit-Filterung (während Sie tippen)
 - Case-insensitive
 
 **Erweiterte Filter:**
 - Nach Grenze (TOP, F, AC2, AS1, AS2, DC)
 - Nach x-Bereich (Slider oder Eingabefeld)
-- Nach z-Bereich (Slider oder Eingabefeld)
+- Nach z_abs-Bereich (Slider oder Eingabefeld) — der absolute Höhenwert
 - Filter-Button zum Anwenden
 
-**Tabelle:**
+**Tabelle (6 Spalten):**
+- **Section** — Messpunkte-Gruppen-ID (z.B. "PL-1")
+- **Grenze** — Name der Schichtgrenze
+- **x [m]** — x-Koordinate
+- **y [m]** — y-Koordinate
+- **z_abs [m]** — Absolute Höhe (verwendet für Filter und Sortierung)
+- **z_rel [m]** — Relative Höhe
 - Jede Zeile hat einen farbigen linken Rand (Schichtfarbe)
-- Sortierbar nach Spalten
+- Sortierbar nach allen Spalten
 - Exportierbar als CSV
 
 **Export:**
@@ -271,8 +277,8 @@ GET /messpunkte?grenze=F&x_min=0&x_max=100&z_min=3&z_max=5
 {
   "count": 47,
   "punkte": [
-    {"grenze": "F", "x": 0, "y": -66, "z": 4.1},
-    {"grenze": "F", "x": 0, "y": 0, "z": 4.2},
+    {"grenze": "F", "section": "PL-1", "x": 0, "y": -66, "z_abs": 4.1, "z_rel": -0.5},
+    {"grenze": "F", "section": "PL-1", "x": 0, "y": 0, "z_abs": 4.2, "z_rel": -0.4},
     ...
   ]
 }

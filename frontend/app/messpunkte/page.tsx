@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Messpunkt } from "@/lib/types";
 import DataTable from "@/components/DataTable";
@@ -60,7 +60,7 @@ export default function ExplorerPage() {
   );
 
   const [draft, setDraft] = useState<Filter>(defaultFilter);
-  const [applied, setApplied] = useState<Filter>(defaultFilter);
+  const skipDraftAutoLoad = useRef(false); // verhindert Doppel-Load wenn defaultFilter draft setzt
   const [rows, setRows] = useState<Messpunkt[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -71,7 +71,7 @@ export default function ExplorerPage() {
   const zSpan = useMemo(() => {
     if (rows.length === 0) return null;
     return rows.reduce(
-      (acc, r) => ({ min: Math.min(acc.min, r.z), max: Math.max(acc.max, r.z) }),
+      (acc, r) => ({ min: Math.min(acc.min, r.z_abs), max: Math.max(acc.max, r.z_abs) }),
       { min: Infinity, max: -Infinity }
     );
   }, [rows]);
@@ -80,7 +80,7 @@ export default function ExplorerPage() {
     const term = search.trim().toLowerCase();
     if (!term) return rows;
     return rows.filter((r) =>
-      [r.grenze, String(r.x), String(r.y), String(r.z)].some((v) =>
+      [r.grenze, r.section, String(r.x), String(r.y), String(r.z_abs), String(r.z_rel)].some((v) =>
         v.toLowerCase().includes(term)
       )
     );
@@ -93,7 +93,6 @@ export default function ExplorerPage() {
     try {
       const punkte = await fetchMesspunkte(filter, xRange, zRange);
       setRows(punkte);
-      setApplied(filter);
       return punkte;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unbekannter Fehler");
@@ -105,16 +104,26 @@ export default function ExplorerPage() {
 
   // Daten neu laden wenn config geladen wurde und Ranges sich geändert haben
   useEffect(() => {
+    skipDraftAutoLoad.current = true;
     setDraft(defaultFilter);
     load(defaultFilter).then((punkte) => {
       if (!punkte || punkte.length === 0) {
-        // Tabelle leer → kein gültiger Datensatz → zurück zur Startseite
         router.replace("/");
         return;
       }
       setTotal(punkte.length);
     });
   }, [defaultFilter]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Filter automatisch anwenden — 400ms nach letzter Slider-/Dropdown-Änderung
+  useEffect(() => {
+    if (skipDraftAutoLoad.current) {
+      skipDraftAutoLoad.current = false;
+      return;
+    }
+    const id = setTimeout(() => load(draft), 400);
+    return () => clearTimeout(id);
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="p-8 max-w-5xl mx-auto">
@@ -143,13 +152,7 @@ export default function ExplorerPage() {
         className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-4 focus:outline-none focus:ring-2 focus:ring-blue-400"
       />
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          load(draft);
-        }}
-        className="bg-white rounded-lg border border-gray-200 p-5 mb-6 grid grid-cols-1 md:grid-cols-3 gap-6"
-      >
+      <div className="bg-white rounded-lg border border-gray-200 p-5 mb-6 grid grid-cols-1 md:grid-cols-3 gap-6">
         <div>
           <label
             htmlFor="grenze"
@@ -194,14 +197,7 @@ export default function ExplorerPage() {
           onChange={(zMin, zMax) => setDraft({ ...draft, zMin, zMax })}
         />
 
-        <div className="md:col-span-3 flex flex-wrap items-center gap-3 pt-2 border-t border-gray-100">
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-4 py-2 rounded bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
-          >
-            Filter anwenden
-          </button>
+        <div className="md:col-span-3 flex items-center gap-3 pt-2 border-t border-gray-100">
           <button
             type="button"
             onClick={() => setDraft(defaultFilter)}
@@ -209,8 +205,9 @@ export default function ExplorerPage() {
           >
             Zurücksetzen
           </button>
+          {loading && <span className="text-xs text-gray-400">Lade…</span>}
         </div>
-      </form>
+      </div>
 
       <div className="flex items-center justify-between mb-3 text-sm">
         <span className="text-gray-600" aria-live="polite">
