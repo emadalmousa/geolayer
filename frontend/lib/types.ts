@@ -7,13 +7,6 @@ export interface LayerResponse {
   message: string;
 }
 
-export interface ProfilEintrag {
-  grenze: string;
-  z: number;
-  schicht_darunter: string | null;
-  dicke: number | null;
-}
-
 export interface Messpunkt {
   grenze: string;
   x: number;
@@ -26,18 +19,6 @@ export interface MesspunkteResponse {
   punkte: Messpunkt[];
 }
 
-
-export interface ProfilResponse {
-  x: number;
-  y: number;
-  grenzen: ProfilEintrag[];
-}
-
-export interface SchichtenResponse {
-  grenzen: string[];
-  schichten: string[];
-  farben: Record<string, string>;
-}
 
 // Modellgrenzen und Schichtkonfiguration vom /meta Endpoint
 export interface ModelBounds {

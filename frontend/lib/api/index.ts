@@ -1,8 +1,6 @@
 import type {
   LayerResponse,
   MesspunkteResponse,
-  ProfilResponse,
-  SchichtenResponse,
   ModelBounds,
 } from "../types";
 
@@ -31,11 +29,6 @@ export async function checkLayer(
   return res.json();
 }
 
-export async function getProfil(x: number, y: number): Promise<ProfilResponse> {
-  const res = await fetch(`${API_BASE}/profil?x=${x}&y=${y}`);
-  if (!res.ok) throw new Error("Fehler bei /profil");
-  return res.json();
-}
 
 
 export interface FilterParams {
@@ -61,11 +54,6 @@ export async function getMesspunkte(
 }
 
 
-export async function getSchichten(): Promise<SchichtenResponse> {
-  const res = await fetch(`${API_BASE}/schichten`);
-  if (!res.ok) throw new Error("Fehler bei /schichten");
-  return res.json();
-}
 
 export async function resetDataset(): Promise<void> {
   await fetch(`${API_BASE}/reset`, { method: "POST" });

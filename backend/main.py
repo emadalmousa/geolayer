@@ -1,6 +1,5 @@
 import os
 import tempfile
-import numpy as np
 from fastapi import FastAPI, HTTPException, Query, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -8,7 +7,7 @@ from typing import Optional
 
 from check_layer import (
     lese_daten, hoehe, CheckLayer,
-    liste_schichten, filter_querschnitt, zeige_profil,
+    liste_schichten,
     GridConfig,
 )
 
@@ -67,25 +66,11 @@ class LayerResponse(BaseModel):
     message: str
 
 
-class ProfilEintrag(BaseModel):
-    grenze: str
-    z: float
-    schicht_darunter: Optional[str] = None
-    dicke: Optional[float] = None
-
-
 class MesspunktResponse(BaseModel):
     grenze: str
     x: float
     y: float
     z: float
-
-
-class OberflaeceResponse(BaseModel):
-    grenze: str
-    x_vals: list[float]
-    y_vals: list[float]
-    z_grid: list[list[float]]
 
 
 class ModelBoundsResponse(BaseModel):
@@ -184,22 +169,6 @@ def check_layer(req: GausspunktRequest):
     )
 
 
-@app.get("/profil")
-def profil(x: float = Query(...), y: float = Query(...)):
-    """Gibt das vollständige Bodenprofil mit allen Grenzen und Schichtdicken an Position (x, y) zurück."""
-    _check_ready()
-    grenzen = zeige_profil(_layer_data, x, y, _grid_config)
-    return {"x": x, "y": y, "grenzen": grenzen}
-
-
-@app.get("/querschnitt")
-def querschnitt(x: float = Query(...)):
-    """Gibt die Schichthöhen aller Grenzen für einen Querschnitt bei einem gegebenen x-Wert zurück."""
-    _check_ready()
-    punkte = filter_querschnitt(_layer_data, x, _grid_config)
-    return {"x": x, "punkte": punkte}
-
-
 @app.get("/messpunkte")
 def messpunkte(
     grenze: Optional[str] = Query(None),
@@ -232,35 +201,6 @@ def messpunkte(
 
     all_points.sort(key=lambda p: (p["grenze"], p["x"], p["y"]))
     return {"count": len(all_points), "punkte": all_points}
-
-
-@app.get("/oberflaeche", response_model=OberflaeceResponse)
-def oberflaeche(grenze: str = Query(...), aufloesung: int = Query(30)):
-    """Berechnet ein gleichmäßiges Höhenraster einer Schichtoberfläche für die 3D-Darstellung."""
-    _check_ready()
-    if grenze not in _grid_config.grenzen:
-        raise HTTPException(status_code=422, detail=f"Unbekannte Grenze: {grenze}")
-    aufloesung = max(5, min(50, aufloesung))
-
-    x_vals = list(np.linspace(_grid_config.x_min, _grid_config.x_max, aufloesung))
-    y_vals = list(np.linspace(_grid_config.y_min, _grid_config.y_max, aufloesung))
-    z_grid = [
-        [hoehe(_layer_data, grenze, x, y, _grid_config) for x in x_vals]
-        for y in y_vals
-    ]
-    return OberflaeceResponse(
-        grenze=grenze,
-        x_vals=x_vals,
-        y_vals=y_vals,
-        z_grid=z_grid,
-    )
-
-
-@app.get("/schichten")
-def schichten():
-    """Gibt die Liste aller verfügbaren Schichten mit Namen und Farbcodes zurück."""
-    _check_ready()
-    return liste_schichten(_grid_config)
 
 
 @app.get("/meta", response_model=ModelBoundsResponse)
