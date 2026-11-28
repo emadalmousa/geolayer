@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { getOberflaeche, checkLayer } from "@/lib/api";
 import type { OberflaeceData, Grenze, LayerResponse } from "@/lib/types";
 import { LAYER_COLORS, GRENZEN_LISTE } from "@/lib/types";
+import type { Data as PlotlyData } from "plotly.js";
 
 // SSR-safe Plotly import
 const Plot = dynamic(() => import("react-plotly.js"), { ssr: false });
@@ -181,7 +182,7 @@ export default function VisualisierungPage() {
           )}
           {traces.length > 0 ? (
             <Plot
-              data={traces as Plotly.Data[]}
+              data={traces as PlotlyData[]}
               layout={{
                 autosize: true,
                 paper_bgcolor: "#1a1a2e",

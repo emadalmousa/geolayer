@@ -1,9 +1,12 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useGrenzConfig } from "@/lib/useGrenzConfig";
+import { useDatasetStatus } from "@/lib/useDatasetStatus";
 import { resolveColor } from "@/components/grenzeColors";
+import { DatasetPicker } from "@/components/DatasetPicker";
 
 const navLinks = [
   { href: "/", label: "Startseite" },
@@ -14,6 +17,20 @@ const navLinks = [
 export default function Navigation() {
   const pathname = usePathname();
   const { config, error } = useGrenzConfig();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const { loaded, filename, refetch } = useDatasetStatus();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [pickerOpen]);
 
   const legendItems = config
     ? config.schichten.map((s) => ({ name: s, color: config.farben[s] ?? resolveColor(s) }))
@@ -47,6 +64,32 @@ export default function Navigation() {
           );
         })}
       </ul>
+
+      <div ref={containerRef} className="relative mt-2 mb-2">
+        <button
+          onClick={() => setPickerOpen((o) => !o)}
+          className={`w-full flex items-center gap-2 px-3 py-2 rounded text-sm text-left transition-colors ${
+            loaded
+              ? "text-gray-300 hover:bg-gray-700"
+              : "text-amber-400 hover:bg-gray-700"
+          }`}
+          title={filename ?? "Keine Datei geladen"}
+        >
+          <span aria-hidden="true">📂</span>
+          <span className="truncate flex-1 text-xs font-mono">
+            {filename ?? "Keine Datei"}
+          </span>
+          <span className="text-gray-500 text-xs flex-shrink-0">▾</span>
+        </button>
+        {pickerOpen && (
+          <DatasetPicker
+            onLoaded={() => {
+              refetch();
+              setPickerOpen(false);
+            }}
+          />
+        )}
+      </div>
 
       <div className="mt-auto pt-4 border-t border-gray-700">
         <p className="text-xs text-gray-500 mb-2 uppercase tracking-wider">
